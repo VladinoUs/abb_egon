@@ -127,12 +127,43 @@ Password: egon
 
 ## Settings
 
-The integration also supports user settings through the **Options flow**.
+The integration supports user settings through the Options flow.
 
-Currently the main adjustable setting is:
-- polling interval (`scan_interval`)
+The following settings can be configured:
 
-After changing the settings, the integration reloads automatically so the new values take effect without manual intervention.
+- polling interval (`scan_interval`),
+- entity selection (`selected_elements`).
+
+After changing the settings, the integration reloads automatically so that the new values take effect without manually restarting Home Assistant.
+
+### Polling interval
+
+The polling interval determines how often Home Assistant retrieves current states from the ABB Ego-n communication module.
+
+A shorter interval provides faster state updates but may increase the number of communication requests and the load on the communication module.
+
+### Entity selection
+
+- If no entities are selected, the integration uses and refreshes all available entities.
+- If one or more entities are selected, only the selected entities are used and refreshed in Home Assistant.
+- Clearing the entire selection makes all available entities accessible again.
+
+### Recommended ABB Ego-n communication module configuration
+
+For more efficient communication, we recommend the following configuration:
+
+1. Open the ABB Ego-n configuration software.
+2. Navigate to the WEB tab.
+3. Create a dedicated group, for example `HomeAssistant`.
+4. Assign all elements that you want to use in Home Assistant to this group.
+5. Write the configuration to the communication module's memory.
+6. Select the desired entities in the Home Assistant integration settings.
+
+The ABB Ego-n communication module provides data through group-based requests. Assigning the required elements to a single common group may reduce the number of requests and the load on the communication module.
+
+Using elements from multiple groups is supported but may require additional communication requests. Module responses may also contain data from unselected elements, which the integration subsequently filters out.
+
+> **Warning:** When selecting specific entities, unselected entities are removed from the Home Assistant entity registry. Their individual settings may be lost when they are added again.
 
 ---
 
