@@ -64,7 +64,7 @@ class ABBEgonCover(CoordinatorEntity, CoverEntity):
         self.api = coordinator.api
         self.id = str(element.get("id"))
         self.type = element.get("type")
-        self.group = element.get("group", 0)
+        self._egon_group = element.get("group", 0)
 
         self._attr_unique_id = f"{entry.entry_id}-cover-{self.id}"
         self._attr_name = element.get("name", f"Cover {self.id}")
@@ -77,7 +77,7 @@ class ABBEgonCover(CoordinatorEntity, CoverEntity):
             "Cover init id=%s name=%s group=%s",
             self.id,
             self._attr_name,
-            self.group,
+            self._egon_group,
         )
 
     @property
@@ -89,7 +89,7 @@ class ABBEgonCover(CoordinatorEntity, CoverEntity):
         return {
             "abb_id": self.id,
             "abb_type": self.type,
-            "abb_group": self.group,
+            "abb_group": self._egon_group,
             "abb_real_state": self.real_state,
             "abb_effective_state": self.effective_state,
             "abb_last_direction": self.last_direction,
