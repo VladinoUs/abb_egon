@@ -4,8 +4,10 @@ from datetime import timedelta
 import logging
 from xml.etree import ElementTree as ET
 
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
+from .api import InvalidAuth
 from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
@@ -112,6 +114,10 @@ class ABBEgonDataUpdateCoordinator(DataUpdateCoordinator):
             )
             return payload
 
+        except InvalidAuth as err:
+            LOGGER.debug("Coordinator update failed auth err=%s", err, exc_info=True)
+            raise ConfigEntryAuthFailed("Invalid authentication with ABB Egon") from err
+
         except Exception as err:
             LOGGER.debug("Coordinator update failed err=%s", err, exc_info=True)
             raise UpdateFailed(f"Error communicating with ABB Egon: {err}") from err
@@ -125,6 +131,8 @@ class ABBEgonDataUpdateCoordinator(DataUpdateCoordinator):
                 xml_text[:500],
             )
             root = ET.fromstring(xml_text)
+        except InvalidAuth:
+            raise
         except Exception as err:
             LOGGER.debug("Coordinator config load failed err=%s", err, exc_info=True)
             raise UpdateFailed(f"Unable to load ABB Egon config: {err}") from err
@@ -215,82 +223,58 @@ class ABBEgonDataUpdateCoordinator(DataUpdateCoordinator):
         self,
         groups: set[int],
         learn_groups: bool = False,
+        requested_ids: set[str] | None = None,
     ) -> dict[str, str]:
-        try:
-            xml_text = await self.api.async_get_all_states()
-            LOGGER.debug(
-                "Coordinator full state raw length=%s snippet=%r",
-                len(xml_text),
-                xml_text[:500],
-            )
-            all_states = self.parse_state_xml(xml_text)
-
-            if self.selected_element_ids is None:
-                states = all_states
-            else:
-                states = {
-                    element_id: value
-                    for element_id, value in all_states.items()
-                    if element_id in self.selected_element_ids
-                }
-
-            LOGGER.debug(
-                "Coordinator full state parsed count=%s filtered=%s sample=%s",
-                len(all_states),
-                len(states),
-                list(states.items())[:10],
-            )
-            return states
-        except Exception as err:
-            LOGGER.debug(
-                "Coordinator full state load failed err=%s, fallback to groups",
-                err,
-                exc_info=True,
-            )
-
+        """Read group 11, then supplement missing stateful elements."""
+        # ACT buttons are stateless; do not require a value for them.
+        expected = {str(element["id"]) for element in self._filtered_elements()
+                    if element.get("type") in {"TEMP", "SIG", "LIGHT", "SW", "DIMM", "ROLL", "TMPSET"}}
+        if requested_ids is not None:
+            expected &= requested_ids
         states: dict[str, str] = {}
         discovered: dict[str, set[int]] = {}
+        try:
+            states = self.parse_state_xml(await self.api.async_get_all_states())
+            LOGGER.debug("ABB Egon group 11: %s states, missing IDs=%s",
+                         len(states), sorted(expected - states.keys()))
+        except InvalidAuth:
+            raise
+        except Exception as err:
+            LOGGER.debug("ABB Egon group 11 failed: %s", type(err).__name__)
 
-        for group in sorted(groups):
+        # Group 11 may be an ordinary group, not an installation-wide group.
+        # Prefer groups mapped to missing elements, then try other configured
+        # groups in case the configuration did not expose correct membership.
+        remaining = set(groups) - {11}
+        if requested_ids is None:
+            remaining.update(self.groups - {11})
+        while remaining and (not states or expected - states.keys()):
+            missing = expected - states.keys()
+            group = min(remaining, key=lambda g: (
+                -sum(g in self.element_to_groups.get(e, set()) for e in missing), g))
+            remaining.remove(group)
             try:
-                xml_text = await self.api.async_get_state(group)
-                LOGGER.debug(
-                    "Coordinator state raw group=%s length=%s snippet=%r",
-                    group,
-                    len(xml_text),
-                    xml_text[:500],
-                )
-                group_states = self.parse_state_xml(xml_text)
-
-                if self.selected_element_ids is not None:
-                    group_states = {
-                        element_id: value
-                        for element_id, value in group_states.items()
-                        if element_id in self.selected_element_ids
-                    }
-
-                LOGGER.debug(
-                    "Coordinator parsed group=%s states=%s",
-                    group,
-                    group_states,
-                )
+                group_states = self.parse_state_xml(await self.api.async_get_state(group))
+                LOGGER.debug("ABB Egon group %s: %s states, IDs=%s",
+                             group, len(group_states), sorted(group_states))
                 states.update(group_states)
-
                 if learn_groups:
                     for element_id in group_states:
                         discovered.setdefault(str(element_id), set()).add(group)
-
+            except InvalidAuth:
+                raise
             except Exception as err:
-                LOGGER.debug(
-                    "Coordinator failed loading group=%s err=%s",
-                    group,
-                    err,
-                    exc_info=True,
-                )
+                LOGGER.debug("ABB Egon group %s failed: %s", group, type(err).__name__)
 
         if learn_groups and discovered:
             self.merge_discovered_groups(discovered)
-
+        if not states and expected:
+            raise UpdateFailed("ABB Egon returned no states for expected elements")
+        LOGGER.debug("ABB Egon merged states=%s missing IDs=%s",
+                     len(states), sorted(expected - states.keys()))
+        if self.selected_element_ids is not None:
+            states = {key: value for key, value in states.items()
+                      if key in self.selected_element_ids}
         return states
 
     def merge_discovered_groups(self, discovered: dict[str, set[int]]) -> None:
@@ -376,7 +360,9 @@ class ABBEgonDataUpdateCoordinator(DataUpdateCoordinator):
         )
 
         try:
-            partial_states = await self.async_load_states(groups, learn_groups=False)
+            partial_states = await self.async_load_states(
+                groups, learn_groups=False, requested_ids={element_id}
+            )
             current = dict(self.data or {})
             current_states = dict(current.get("states", {}))
             current_states.update(partial_states)
@@ -393,6 +379,8 @@ class ABBEgonDataUpdateCoordinator(DataUpdateCoordinator):
                 element_id,
                 list(partial_states.keys()),
             )
+        except InvalidAuth:
+            raise
         except Exception as err:
             LOGGER.debug(
                 "Coordinator refreshelement failed id=%s err=%s",
