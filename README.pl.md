@@ -1,7 +1,7 @@
 # ABB Egon — integracja Home Assistant
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/VladinoUs/abb_egon)
-![GitHub release](https://img.shields.io/badge/version-0.1.0-blue)
+[![GitHub release](https://img.shields.io/github/v/release/VladinoUs/abb_egon?label=version&color=blue)](https://github.com/VladinoUs/abb_egon/releases/latest)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 Niestandardowa integracja Home Assistant dla inteligentnego systemu instalacji elektrycznej **ABB Egon**. Integracja komunikuje się bezpośrednio z lokalnym API HTTP/XML modułu komunikacyjnego ABB Egon, bez chmury i bez usług stron trzecich.
