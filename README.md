@@ -1,7 +1,7 @@
 # ABB Egon — Home Assistant integrácia
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/VladinoUs/abb_egon)
-![GitHub release](https://img.shields.io/badge/version-0.1.0-blue)
+[![GitHub release](https://img.shields.io/github/v/release/VladinoUs/abb_egon?label=version&color=blue)](https://github.com/VladinoUs/abb_egon/releases/latest)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 Jazykové verzie: [Slovenčina](README.md) | [English](README.en.md) | [Deutsch](README.de.md) | [Magyar](README.hu.md) | [Polski](README.pl.md)
