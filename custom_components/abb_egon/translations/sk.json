@@ -21,13 +21,14 @@
       "already_configured": "Tento ABB Egon kontrolér je už nakonfigurovaný."
     }
   },
-  "options": {
+   "options": {
     "step": {
       "init": {
         "title": "Možnosti ABB Egon",
-        "description": "Nastavte, ako často má Home Assistant obnovovať dáta z ABB Egon.",
+        "description": "Nastavte, ako často má Home Assistant obnovovať údaje z ABB Egon.\n\nAk nezaškrtnete žiadnu entitu, integrácia bude používať a obnovovať všetky dostupné entity. Ak zaškrtnete jednu alebo viac entít, integrácia bude používať a obnovovať iba vybrané entity.\n\nPre efektívnejšiu komunikáciu odporúčame zaradiť všetky vybrané prvky do jednej spoločnej skupiny v záložke WEB konfiguračného programu ABB Ego-n a túto konfiguráciu zapísať do pamäte komunikačného modulu. Používanie prvkov z viacerých skupín je podporované, môže však vyžadovať viac komunikačných požiadaviek.\n\nUpozornenie: Pri výbere konkrétnych entít sa nevybrané entity odstránia z registra Home Assistanta a môžu stratiť individuálne nastavenia.",
         "data": {
-          "scan_interval": "Interval obnovy (sekundy)"
+          "scan_interval": "Interval obnovy (sekundy)",
+          "selected_elements": "Výber entít"
         }
       }
     }
