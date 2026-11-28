@@ -24,9 +24,10 @@
     "step": {
       "init": {
         "title": "Opcje ABB Egon",
-        "description": "Określ, jak często Home Assistant powinien aktualizować dane z ABB Egon.",
+        "description": "Określ, jak często Home Assistant powinien aktualizować dane z ABB Egon.\n\nJeśli nie zaznaczono żadnej encji, integracja będzie używać i aktualizować wszystkie dostępne encje. Jeśli zaznaczono jedną lub więcej encji, używane i aktualizowane będą tylko wybrane encje.\n\nW celu zapewnienia wydajniejszej komunikacji zalecamy przypisanie wszystkich wybranych elementów do jednej wspólnej grupy w zakładce WEB programu konfiguracyjnego ABB Ego-n i zapisanie tej konfiguracji w pamięci modułu komunikacyjnego. Korzystanie z elementów należących do wielu grup jest obsługiwane, ale może wymagać dodatkowych zapytań komunikacyjnych.\n\nUwaga: Po wybraniu określonych encji niezaznaczone encje zostaną usunięte z rejestru encji Home Assistant i mogą utracić swoje indywidualne ustawienia.",
         "data": {
-          "scan_interval": "Częstotliwość aktualizacji (w sekundach)"
+          "scan_interval": "Interwał odpytywania (sekundy)",
+          "selected_elements": "Wybór encji"
         }
       }
     }

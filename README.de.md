@@ -127,12 +127,45 @@ Passwort: egon
 
 ## Einstellungen
 
-Die Integration unterstützt auch Benutzereinstellungen über den **Options-Flow**.
+Die Integration unterstützt Benutzereinstellungen über den Options-Flow.
 
-Derzeit kann vor allem Folgendes geändert werden:
-- Abrufintervall (`scan_interval`)
+Folgende Einstellungen können angepasst werden:
 
-Nach dem Ändern der Einstellungen wird die Integration automatisch neu geladen, damit die neuen Werte ohne manuelles Eingreifen wirksam werden.
+- Abrufintervall (`scan_interval`),
+- Entitätsauswahl (`selected_elements`).
+
+Nach dem Ändern der Einstellungen wird die Integration automatisch neu geladen, damit die neuen Werte ohne manuellen Neustart von Home Assistant wirksam werden.
+
+### Abrufintervall
+
+Das Abrufintervall bestimmt, wie häufig Home Assistant die aktuellen Zustände vom ABB-Ego-n-Kommunikationsmodul abruft.
+
+Ein kürzeres Intervall ermöglicht schnellere Zustandsaktualisierungen, kann jedoch die Anzahl der Kommunikationsanfragen und die Belastung des Kommunikationsmoduls erhöhen.
+
+### Entitätsauswahl
+
+- Wenn keine Entitäten ausgewählt sind, verwendet und aktualisiert die Integration alle verfügbaren Entitäten.
+- Wenn eine oder mehrere Entitäten ausgewählt sind, werden in Home Assistant nur die ausgewählten Entitäten verwendet und aktualisiert.
+- Wenn die gesamte Auswahl aufgehoben wird, stehen wieder alle verfügbaren Entitäten zur Verfügung.
+
+### Empfohlene Konfiguration des ABB-Ego-n-Kommunikationsmoduls
+
+Für eine effizientere Kommunikation empfehlen wir folgende Konfiguration:
+
+1. Öffne die ABB-Ego-n-Konfigurationssoftware.
+2. Wechsle zum Reiter WEB.
+3. Erstelle eine separate Gruppe, zum Beispiel `HomeAssistant`.
+4. Weise dieser Gruppe alle Elemente zu, die du in Home Assistant verwenden möchtest.
+5. Schreibe die Konfiguration in den Speicher des Kommunikationsmoduls.
+6. Wähle die gewünschten Entitäten in den Einstellungen der Home-Assistant-Integration aus.
+
+Das ABB-Ego-n-Kommunikationsmodul stellt Daten über gruppenbasierte Abfragen bereit. Die Zuordnung der benötigten Elemente zu einer gemeinsamen Gruppe kann die Anzahl der Anfragen und die Belastung des Kommunikationsmoduls reduzieren.
+
+Die Verwendung von Elementen aus mehreren Gruppen wird unterstützt, kann jedoch zusätzliche Kommunikationsanfragen erfordern. Die Antworten des Moduls können auch Daten nicht ausgewählter Elemente enthalten, die anschließend von der Integration herausgefiltert werden.
+
+> **Achtung:** Bei der Auswahl bestimmter Entitäten werden nicht ausgewählte Entitäten aus der Home-Assistant-Entitätsregistrierung entfernt. Beim erneuten Hinzufügen können ihre individuellen Einstellungen verloren gehen.
+
+---
 
 ---
 

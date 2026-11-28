@@ -25,9 +25,10 @@
     "step": {
       "init": {
         "title": "ABB Egon options",
-        "description": "Adjust how often Home Assistant refreshes data from ABB Egon.",
+        "description": "Configure how often Home Assistant refreshes data from ABB Egon.\n\nIf no entities are selected, the integration will use and refresh all available entities. If one or more entities are selected, only the selected entities will be used and refreshed.\n\nFor more efficient communication, we recommend assigning all selected elements to a single common group in the WEB tab of the ABB Ego-n configuration software and writing this configuration to the communication module's memory. Using elements from multiple groups is supported but may require additional communication requests.\n\nWarning: When selecting specific entities, unselected entities are removed from the Home Assistant entity registry and may lose their individual settings.",
         "data": {
-          "scan_interval": "Scan interval (seconds)"
+          "scan_interval": "Polling interval (seconds)",
+          "selected_elements": "Entity selection"
         }
       }
     }

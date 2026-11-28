@@ -14,7 +14,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import ABBEgonClient
+from .api import ABBEgonClient, InvalidAuth
 from .const import (
     DEFAULT_PASSWORD,
     DEFAULT_PORT,
@@ -34,10 +34,6 @@ class CannotConnect(Exception):
     """Error to indicate we cannot connect."""
 
 
-class InvalidAuth(Exception):
-    """Error to indicate there is invalid auth."""
-
-
 async def _validate_input(hass, data: dict[str, Any]) -> str:
     """Validate the user input allows us to connect."""
     session = async_get_clientsession(hass)
@@ -51,6 +47,8 @@ async def _validate_input(hass, data: dict[str, Any]) -> str:
 
     try:
         await client.async_authorize()
+    except InvalidAuth:
+        raise
     except aiohttp.ClientResponseError as err:
         if err.status in (401, 403):
             raise InvalidAuth from err

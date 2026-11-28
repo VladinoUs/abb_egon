@@ -29,11 +29,13 @@
     "step": {
       "init": {
         "title": "ABB Egon beállítások",
+        "description": "Állítsa be, hogy a Home Assistant milyen gyakran frissítse az ABB Egon adatait.\n\nHa egyetlen entitás sincs kiválasztva, az integráció az összes elérhető entitást használja és frissíti. Ha egy vagy több entitást kiválaszt, csak a kiválasztott entitásokat használja és frissíti.\n\nA hatékonyabb kommunikáció érdekében ajánlott az összes kiválasztott elemet egy közös csoportba helyezni az ABB Ego-n konfigurációs program WEB lapján, majd ezt a konfigurációt a kommunikációs modul memóriájába írni. Több csoport elemeinek használata támogatott, de további kommunikációs kéréseket igényelhet.\n\nFigyelem: Egyes entitások kiválasztásakor a nem kiválasztott entitások törlődnek a Home Assistant entitásnyilvántartásából, és elveszíthetik egyéni beállításaikat.",
         "data": {
-          "scan_interval": "Lekérdezési időköz (másodperc)"
+          "scan_interval": "Lekérdezési időköz (másodperc)",
+          "selected_elements": "Entitások kiválasztása"
         },
         "data_description": {
-          "scan_interval": "Milyen gyakran kérdezze le az integráció az ABB Egon frissítéseit."
+          "scan_interval": "Az adatlekérdezések közötti időtartam."
         }
       }
     }

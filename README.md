@@ -129,12 +129,45 @@ Heslo: egon
 
 ## Nastavenia
 
-Integrácia podporuje aj používateľské nastavenia cez **Options flow**.
+Integrácia podporuje používateľské nastavenia prostredníctvom Options flow.
 
-Aktuálne je možné meniť najmä:
-- interval obnovovania dát (`scan_interval`)
+V nastaveniach integrácie je možné meniť:
 
-Po zmene nastavení sa integrácia automaticky znovu načíta, aby sa nové hodnoty prejavili bez potreby ručného zásahu.
+- interval obnovovania dát (`scan_interval`),
+- výber entít (`selected_elements`).
+
+Po zmene nastavení sa integrácia automaticky znovu načíta, aby sa nové hodnoty prejavili bez potreby manuálneho reštartu Home Assistanta.
+
+### Interval obnovovania dát
+
+Interval obnovovania určuje, ako často Home Assistant načítava aktuálne stavy z komunikačného modulu ABB Ego-n.
+
+Kratší interval umožňuje rýchlejšiu aktualizáciu stavov, ale môže zvýšiť počet komunikačných požiadaviek a zaťaženie komunikačného modulu.
+
+### Výber entít
+
+- Ak nie je zaškrtnutá žiadna entita, integrácia používa a obnovuje všetky dostupné entity.
+- Ak je zaškrtnutá jedna alebo viac entít, integrácia v Home Assistante používa a obnovuje iba vybrané entity.
+- Zrušením výberu všetkých entít sa opäť sprístupnia všetky dostupné entity.
+
+### Odporúčaná konfigurácia komunikačného modulu ABB Ego-n
+
+Pre efektívnejšiu komunikáciu odporúčame:
+
+1. Otvor konfiguračný program ABB Ego-n.
+2. Prejdi do záložky WEB.
+3. Vytvor samostatnú skupinu, napríklad `HomeAssistant`.
+4. Priraď do nej všetky prvky, ktoré chceš používať v Home Assistante.
+5. Zapíš konfiguráciu do pamäte komunikačného modulu.
+6. Vyber požadované entity v nastaveniach integrácie Home Assistant.
+
+Komunikačný modul ABB Ego-n poskytuje údaje prostredníctvom skupinových požiadaviek. Zaradenie požadovaných prvkov do jednej spoločnej skupiny môže znížiť počet potrebných požiadaviek a zaťaženie komunikačného modulu.
+
+Používanie prvkov z viacerých skupín je podporované, môže však vyžadovať dodatočné komunikačné požiadavky. Odpoveď modulu môže obsahovať aj údaje nevybraných prvkov, ktoré integrácia následne odfiltruje.
+
+> **Upozornenie:** Pri výbere konkrétnych entít sa nevybrané entity odstránia z registra entít Home Assistanta. Pri ich opätovnom pridaní môžu byť individuálne nastavenia stratené.
+
+---
 
 ---
 

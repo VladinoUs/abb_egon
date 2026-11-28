@@ -29,11 +29,13 @@
     "step": {
       "init": {
         "title": "ABB Egon Optionen",
+        "description": "Legen Sie fest, wie oft Home Assistant die Daten von ABB Egon aktualisieren soll.\n\nWenn keine Entitäten ausgewählt sind, verwendet und aktualisiert die Integration alle verfügbaren Entitäten. Wenn eine oder mehrere Entitäten ausgewählt sind, werden nur die ausgewählten Entitäten verwendet und aktualisiert.\n\nFür eine effizientere Kommunikation empfehlen wir, alle ausgewählten Elemente im Reiter WEB der ABB Ego-n Konfigurationssoftware einer gemeinsamen Gruppe zuzuordnen und diese Konfiguration in den Speicher des Kommunikationsmoduls zu schreiben. Elemente aus mehreren Gruppen werden unterstützt, können jedoch zusätzliche Kommunikationsanfragen erfordern.\n\nAchtung: Bei der Auswahl bestimmter Entitäten werden nicht ausgewählte Entitäten aus der Home Assistant Entitätsregistrierung entfernt und können ihre individuellen Einstellungen verlieren.",
         "data": {
-          "scan_interval": "Abfrageintervall (Sekunden)"
+          "scan_interval": "Abfrageintervall (Sekunden)",
+          "selected_elements": "Entitätsauswahl"
         },
         "data_description": {
-          "scan_interval": "Wie oft die Integration ABB Egon auf Änderungen abfragen soll."
+          "scan_interval": "Zeitabstand zwischen den Datenabfragen."
         }
       }
     }
