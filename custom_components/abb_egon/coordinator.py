@@ -85,9 +85,9 @@ class ABBEgonDataUpdateCoordinator(DataUpdateCoordinator):
 
     async def _async_update_data(self) -> dict:
         LOGGER.debug(
-            "Coordinator update start configloaded=%s device=%s",
+            "Coordinator update start configloaded=%s authorized=%s",
             self.config_loaded,
-            self.api.device,
+            bool(self.api.device),
         )
         try:
             if not self.api.device:

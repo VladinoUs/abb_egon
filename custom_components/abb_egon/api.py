@@ -8,16 +8,8 @@ import aiohttp
 
 _LOGGER = logging.getLogger(__name__)
 
-_REDACT_KEYS = {"user", "password"}
-
-
-def _redact_params(params: dict[str, Any] | None) -> dict[str, Any]:
-    if not params:
-        return {}
-    return {
-        key: ("***" if key.lower() in _REDACT_KEYS else value)
-        for key, value in params.items()
-    }
+class InvalidAuth(Exception):
+    """Raised when ABB Egon authentication fails."""
 
 
 class ABBEgonClient:
@@ -56,24 +48,29 @@ class ABBEgonClient:
         if query:
             url = f"{url}?{query}"
 
-        safe_params = _redact_params(params)
-        safe_query = urlencode(safe_params)
-        safe_url = f"{self._base_url}/{path}"
-        if safe_query:
-            safe_url = f"{safe_url}?{safe_query}"
+        _LOGGER.debug("ABB Egon HTTP GET path=%s", path)
 
-        _LOGGER.debug("ABB Egon HTTP GET %s", safe_url)
-
-        async with self._session.get(url, timeout=self._timeout) as response:
-            text = await response.text(errors="ignore")
-            _LOGGER.debug(
-                "ABB Egon HTTP response path=%s status=%s length=%s",
-                path,
-                response.status,
-                len(text),
-            )
-            response.raise_for_status()
-            return text
+        try:
+            async with self._session.get(url, timeout=self._timeout) as response:
+                text = await response.text(errors="ignore")
+                _LOGGER.debug(
+                    "ABB Egon HTTP response path=%s status=%s length=%s",
+                    path,
+                    response.status,
+                    len(text),
+                )
+                response.raise_for_status()
+                return text
+        except aiohttp.ClientResponseError as err:
+            if err.status in (401, 403):
+                raise InvalidAuth("ABB Egon rejected authentication") from None
+            raise aiohttp.ClientError(f"ABB Egon HTTP error: {err.status}") from None
+        except aiohttp.ClientError as err:
+            raise aiohttp.ClientError(
+                f"ABB Egon HTTP request failed: {type(err).__name__}"
+            ) from None
+        except TimeoutError:
+            raise TimeoutError("ABB Egon HTTP request timed out") from None
 
     async def async_authorize(self) -> str:
         _LOGGER.debug(
@@ -96,13 +93,10 @@ class ABBEgonClient:
                 device = value.strip()
 
         if not device:
-            raise ValueError("ABB Egon authorization returned empty device id")
+            raise InvalidAuth("ABB Egon authorization returned empty device id")
 
         self._device = device
-        _LOGGER.debug(
-            "ABB Egon authorize success normalized_device=%s",
-            self._device,
-        )
+        _LOGGER.debug("ABB Egon authorization succeeded")
         return self._device
 
     async def _async_authenticated_get(
@@ -125,15 +119,15 @@ class ABBEgonClient:
         return text
 
     async def async_get_config(self) -> str:
-        _LOGGER.debug("ABB Egon getconfig device=%s", self._device)
+        _LOGGER.debug("ABB Egon getconfig")
         return await self._async_authenticated_get("config.html")
 
     async def async_get_state(self, group: int | str) -> str:
-        _LOGGER.debug("ABB Egon getstate group=%s device=%s", group, self._device)
+        _LOGGER.debug("ABB Egon getstate group=%s", group)
         return await self._async_authenticated_get("state.html", {"group": group})
 
     async def async_get_all_states(self) -> str:
-        _LOGGER.debug("ABB Egon getallstates device=%s", self._device)
+        _LOGGER.debug("ABB Egon getallstates")
         return await self._async_authenticated_get("state.html", {"group": 11})
 
     async def async_send_action(self, element_id: str | int, action: str | int) -> str:
@@ -162,11 +156,10 @@ class ABBEgonClient:
                 raise ValueError(f"Unsupported ABB Egon action: {action}")
 
         _LOGGER.debug(
-            "ABB Egon sendaction id=%s action=%s mapped_action=%s device=%s",
+            "ABB Egon sendaction id=%s action=%s mapped_action=%s",
             element_id,
             raw_action,
             abb_action,
-            self._device,
         )
 
         response = await self._async_authenticated_get(
@@ -178,9 +171,9 @@ class ABBEgonClient:
         )
 
         _LOGGER.debug(
-            "ABB Egon sendaction response id=%s action=%s response=%s",
+            "ABB Egon sendaction response id=%s action=%s length=%s",
             element_id,
             abb_action,
-            response.strip(),
+            len(response),
         )
         return response.strip()
