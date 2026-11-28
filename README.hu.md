@@ -127,12 +127,45 @@ Jelszó: egon
 
 ## Beállítások
 
-Az integráció támogatja a felhasználói beállításokat az **Options flow** segítségével.
+Az integráció támogatja a felhasználói beállításokat az Options flow segítségével.
 
-Jelenleg elsősorban az alábbi állítható:
-- lekérdezési időköz (`scan_interval`)
+A következő beállítások módosíthatók:
 
-A beállítások módosítása után az integráció automatikusan újratöltődik, így az új értékek kézi beavatkozás nélkül érvénybe lépnek.
+- lekérdezési időköz (`scan_interval`),
+- entitások kiválasztása (`selected_elements`).
+
+A beállítások módosítása után az integráció automatikusan újratöltődik, így az új értékek a Home Assistant kézi újraindítása nélkül érvénybe lépnek.
+
+### Lekérdezési időköz
+
+A lekérdezési időköz meghatározza, hogy a Home Assistant milyen gyakran olvassa ki az aktuális állapotokat az ABB Ego-n kommunikációs modulból.
+
+A rövidebb időköz gyorsabb állapotfrissítést tesz lehetővé, de növelheti a kommunikációs kérések számát és a kommunikációs modul terhelését.
+
+### Entitások kiválasztása
+
+- Ha egyetlen entitás sincs kiválasztva, az integráció az összes elérhető entitást használja és frissíti.
+- Ha egy vagy több entitás ki van választva, a Home Assistantban csak a kiválasztott entitások lesznek használva és frissítve.
+- Az összes kijelölés megszüntetésével ismét minden elérhető entitás hozzáférhetővé válik.
+
+### Az ABB Ego-n kommunikációs modul ajánlott konfigurációja
+
+A hatékonyabb kommunikáció érdekében a következő konfiguráció ajánlott:
+
+1. Nyisd meg az ABB Ego-n konfigurációs programot.
+2. Lépj a WEB lapra.
+3. Hozz létre egy külön csoportot, például `HomeAssistant` néven.
+4. Rendeld ehhez a csoporthoz az összes olyan elemet, amelyet a Home Assistantban használni szeretnél.
+5. Írd a konfigurációt a kommunikációs modul memóriájába.
+6. Válaszd ki a kívánt entitásokat a Home Assistant integráció beállításaiban.
+
+Az ABB Ego-n kommunikációs modul csoportalapú lekérdezéseken keresztül szolgáltat adatokat. A szükséges elemek egy közös csoportba rendezése csökkentheti a lekérdezések számát és a kommunikációs modul terhelését.
+
+Több csoport elemeinek használata támogatott, de további kommunikációs kéréseket igényelhet. A modul válaszai nem kiválasztott elemek adatait is tartalmazhatják, amelyeket az integráció kiszűr.
+
+> **Figyelem:** Egyes entitások kiválasztásakor a nem kiválasztott entitások törlődnek a Home Assistant entitásnyilvántartásából. Újbóli hozzáadásukkor az egyéni beállításaik elveszhetnek.
+
+---
 
 ---
 
