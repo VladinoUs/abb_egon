@@ -127,12 +127,45 @@ Hasło: egon
 
 ## Ustawienia
 
-Integracja obsługuje również ustawienia użytkownika poprzez **Options flow**.
+Integracja obsługuje ustawienia użytkownika poprzez Options flow.
 
-Obecnie można zmienić przede wszystkim:
-- interwał odpytywania (`scan_interval`)
+Można zmieniać następujące ustawienia:
 
-Po zmianie ustawień integracja zostaje automatycznie przeładowana, aby nowe wartości zaczęły działać bez ręcznej ingerencji.
+- interwał odpytywania (`scan_interval`),
+- wybór encji (`selected_elements`).
+
+Po zmianie ustawień integracja zostaje automatycznie przeładowana, aby nowe wartości zaczęły obowiązywać bez konieczności ręcznego ponownego uruchamiania Home Assistant.
+
+### Interwał odpytywania
+
+Interwał odpytywania określa, jak często Home Assistant pobiera aktualne stany z modułu komunikacyjnego ABB Ego-n.
+
+Krótszy interwał umożliwia szybszą aktualizację stanów, ale może zwiększyć liczbę zapytań oraz obciążenie modułu komunikacyjnego.
+
+### Wybór encji
+
+- Jeśli nie zaznaczono żadnej encji, integracja używa i aktualizuje wszystkie dostępne encje.
+- Jeśli zaznaczono jedną lub więcej encji, w Home Assistant używane i aktualizowane są tylko wybrane encje.
+- Odznaczenie wszystkich encji ponownie udostępnia wszystkie dostępne encje.
+
+### Zalecana konfiguracja modułu komunikacyjnego ABB Ego-n
+
+W celu zapewnienia wydajniejszej komunikacji zalecamy następującą konfigurację:
+
+1. Otwórz program konfiguracyjny ABB Ego-n.
+2. Przejdź do zakładki WEB.
+3. Utwórz osobną grupę, na przykład `HomeAssistant`.
+4. Przypisz do niej wszystkie elementy, których chcesz używać w Home Assistant.
+5. Zapisz konfigurację w pamięci modułu komunikacyjnego.
+6. Wybierz żądane encje w ustawieniach integracji Home Assistant.
+
+Moduł komunikacyjny ABB Ego-n udostępnia dane za pomocą zapytań grupowych. Przypisanie wymaganych elementów do jednej wspólnej grupy może zmniejszyć liczbę zapytań oraz obciążenie modułu komunikacyjnego.
+
+Korzystanie z elementów należących do wielu grup jest obsługiwane, ale może wymagać dodatkowych zapytań komunikacyjnych. Odpowiedzi modułu mogą również zawierać dane niezaznaczonych elementów, które integracja następnie odfiltrowuje.
+
+> **Uwaga:** Po wybraniu określonych encji niezaznaczone encje zostają usunięte z rejestru encji Home Assistant. Przy ich ponownym dodaniu indywidualne ustawienia mogą zostać utracone.
+
+---
 
 ---
 
