@@ -24,6 +24,28 @@ Ez az integráció lehetővé teszi az ABB Egon Home Assistant rendszerhez való
 
 ---
 
+## A 0.1.4-es verzió újdonságai
+
+Ez a verzió az ABB Ego-n kommunikációs modul állapotlekérdezését és a munkamenet megújítását optimalizálja.
+
+- **Automatikus WEB-csoportválasztás:** Meghatározott entitások kiválasztásakor az integráció a legkisebb olyan csoportot használja, amely az összes szükséges, állapottal rendelkező elemet tartalmazza. A csoporttagságot az ABB konfigurációjából olvassa ki, nem az állapotválaszokból következtet rá.
+- **Teljes lekérdezés:** Ha minden entitás használatban van (egy jelölőnégyzet sincs bejelölve), nincs közös csoport, vagy egy elem nem tartozik csoporthoz, az integráció a `group=0` lekérdezést használja. Hiányos vagy érvénytelen válasz esetén további tartalék csoportlekérdezések lehetségesek.
+- **Inaktív WEB-csoportok:** Az `enabled="no"` beállítású csoport is használható, ha a kommunikációs modul engedélyezi a kiolvasását.
+- **Munkamenet megújítása:** A `No authorization.` válasz HTTP 200 esetén is felismerhető. A munkamenet megújítása után az olvasási kérés legfeljebb egyszer ismétlődik meg; a vezérlőparancsokat az integráció nem küldi újra automatikusan.
+- **42 automatizált teszt:** A csoportválasztást, a tartalék lekérdezéseket és a munkamenet megújítását is lefedik.
+
+Valós ABB Ego-n rendszeren ellenőriztük az 50, 13 és 2 elemet tartalmazó csoportok, valamint a csoporthoz nem rendelt elemek lekérdezését és a teszt Home Assistant hálózati kapcsolatának megszakítása utáni automatikus helyreállítást újraindítás nélkül. Az átlagos rendszeres lekérdezési idő körülbelül 5,6 s, 1,6 s és 0,6 s volt (mintegy 71%-kal, illetve 89%-kal rövidebb a teljes lekérdezéshez képest). Az eredmény a modultól, a konfigurációtól és a párhuzamos kommunikációtól függ.
+
+A korábbi vezérlési logika változatlan. A párhuzamos állapotlekérdezés továbbra is késleltetheti a parancsokat; nagyon gyors kapcsolgatáskor a visszaigazolás átmenetileg korábbi állapoton alapulhat. Az ACT gomboknak nincs tartós állapotuk, így a `???` érték önmagában nem hiba.
+
+### Frissítés korábbi verzióról
+
+Frissítés előtt ajánlott biztonsági mentést készíteni a Home Assistantról. Telepítsd az új verziót a HACS-on keresztül, majd indítsd újra a Home Assistantot. Kézi telepítés esetén cseréld le az integráció fájljait a 0.1.4-as kiadás fájljaira, majd indítsd újra a Home Assistantot. A meglévő integrációt nem szükséges eltávolítani és újra hozzáadni.
+
+A globális lekérdezési időköz és az entitások kiválasztása változatlan marad. Az entitásonként beállítható egyéni lekérdezési időközök még nem részei ennek a verziónak.
+
+---
+
 ## A 0.1.3-as verzió újdonságai
 
 Ez a verzió a kommunikáció megbízhatóságára és az eszközállapotok helyes kezelésére összpontosít.
@@ -38,11 +60,6 @@ A kommunikáció helyreállítását valós ABB Ego-n rendszeren ellenőriztük 
 
 > **Megjegyzés:** Az ABB válaszában szereplő `???` érték nem feltétlenül jelenti a munkamenet elvesztését. Jelezhet átmenetileg nem elérhető adatot, az ABB rendszer hibáját vagy állandó állapot nélküli elemet is. Az integráció nem tud hardverhibát javítani, illetve egy érvényes számérték fizikai pontosságát ellenőrizni.
 
-### Frissítés korábbi verzióról
-
-Frissítés előtt ajánlott biztonsági mentést készíteni a Home Assistantról. Telepítsd az új verziót a HACS-on keresztül, majd indítsd újra a Home Assistantot. Kézi telepítés esetén cseréld le az integráció fájljait a 0.1.3-as kiadás fájljaira, majd indítsd újra a Home Assistantot. A meglévő integrációt nem szükséges eltávolítani és újra hozzáadni.
-
-A globális lekérdezési időköz és az entitások kiválasztása változatlan marad. Az entitásonként beállítható egyéni lekérdezési időközök még nem részei ennek a verziónak.
 
 ---
 
@@ -181,13 +198,11 @@ A hatékonyabb kommunikáció érdekében a következő konfiguráció ajánlott
 5. Írd a konfigurációt a kommunikációs modul memóriájába.
 6. Válaszd ki a kívánt entitásokat a Home Assistant integráció beállításaiban.
 
-Az ABB Ego-n kommunikációs modul csoportalapú lekérdezéseken keresztül szolgáltat adatokat. A szükséges elemek egy közös csoportba rendezése csökkentheti a lekérdezések számát és a kommunikációs modul terhelését.
+Külön WEB-csoport létrehozása nem kötelező. A 0.1.4-es verziótól az integráció az ABB konfigurációja alapján automatikusan kiválasztja a legkisebb közös csoportot. Közös csoport vagy csoporttagság hiányában a teljes `group=0` lekérdezést használja. Ha a szükséges állapotok hiányoznak, további tartalék lekérdezéseket végezhet.
 
-Több csoport elemeinek használata támogatott, de további kommunikációs kéréseket igényelhet. A modul válaszai nem kiválasztott elemek adatait is tartalmazhatják, amelyeket az integráció kiszűr.
+A lehető legkevesebb felesleges elemet tartalmazó közös csoport jelentősen lerövidítheti a lekérdezést. A csoportnak nem kell aktívnak lennie a WEB-konfigurációban, ha a modul engedélyezi a kiolvasását. A nem kiválasztott elemeket az integráció kiszűri a válaszokból; az állapot nélküli ACT gomboknak nem kell a közös állapotlekérdezési csoporthoz tartozniuk. A WEB-konfiguráció módosítása után töltsd újra az integrációt az aktuális csoporttagság betöltéséhez.
 
 > **Figyelem:** Egyes entitások kiválasztásakor a nem kiválasztott entitások törlődnek a Home Assistant entitásnyilvántartásából. Újbóli hozzáadásukkor az egyéni beállításaik elveszhetnek.
-
----
 
 ---
 

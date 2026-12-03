@@ -24,6 +24,28 @@ Ta integracja umożliwia podłączenie ABB Egon do Home Assistant przez lokalną
 
 ---
 
+## Nowości w wersji 0.1.4
+
+Ta wersja optymalizuje odczyt stanów i odnawianie sesji modułu komunikacyjnego ABB Ego-n.
+
+- **Automatyczny wybór grupy WEB:** po wybraniu określonych encji integracja korzysta z najmniejszej grupy zawierającej wszystkie wymagane elementy posiadające stan. Przynależność do grup jest odczytywana z konfiguracji ABB, a nie ustalana na podstawie odpowiedzi ze stanami.
+- **Pełny odczyt:** jeśli używane są wszystkie encje (żadne pole nie jest zaznaczone), brak wspólnej grupy lub element nie należy do żadnej grupy, integracja używa `group=0`. W przypadku niepełnej lub nieprawidłowej odpowiedzi może wykonać dodatkowe odczyty grupowe.
+- **Nieaktywne grupy WEB:** grupa z `enabled="no"` również może być używana, jeśli moduł komunikacyjny pozwala na jej odczyt.
+- **Odnawianie sesji:** odpowiedź `No authorization.` jest rozpoznawana również przy HTTP 200. Odczyt po odnowieniu sesji jest ponawiany najwyżej raz; polecenia sterujące nie są automatycznie powtarzane.
+- **42 testy automatyczne:** obejmują także wybór grup, odczyty awaryjne i odnawianie sesji.
+
+Na rzeczywistym systemie ABB Ego-n zweryfikowano grupy z 50, 13 i 2 elementami, elementy bez przypisanej grupy oraz automatyczne przywrócenie komunikacji po odłączeniu testowego Home Assistant od sieci bez jego restartu. Średni czas regularnego odczytu wynosił około 5,6 s, 1,6 s i 0,6 s (o około 71% i 89% krócej niż pełny odczyt). Wyniki zależą od modułu, konfiguracji i równoległej komunikacji.
+
+Dotychczasowa logika sterowania pozostaje bez zmian. Równoległy odczyt może nadal opóźniać polecenia; przy bardzo szybkim przełączaniu potwierdzenie może tymczasowo opierać się na poprzednim stanie. Przyciski ACT nie mają trwałego stanu, a ich wartość `???` sama w sobie nie jest błędem.
+
+### Aktualizacja z wcześniejszej wersji
+
+Przed aktualizacją zalecamy utworzenie kopii zapasowej Home Assistant. Zainstaluj nową wersję przez HACS, a następnie uruchom ponownie Home Assistant. W przypadku instalacji ręcznej zastąp pliki integracji plikami z wydania 0.1.4 i uruchom ponownie Home Assistant. Nie ma potrzeby usuwania i ponownego dodawania istniejącej integracji.
+
+Globalny interwał odpytywania oraz wybór encji pozostają bez zmian. Indywidualne interwały odpytywania dla poszczególnych encji nie są jeszcze dostępne w tej wersji.
+
+---
+
 ## Nowości w wersji 0.1.3
 
 Ta wersja koncentruje się na niezawodności komunikacji i prawidłowej obsłudze stanów urządzeń.
@@ -38,11 +60,6 @@ Przywracanie komunikacji zweryfikowano na rzeczywistym systemie ABB Ego-n po od�
 
 > **Uwaga:** Wartość `???` w odpowiedzi ABB nie musi oznaczać utraty sesji. Może wskazywać na chwilowo niedostępne dane, problem w instalacji ABB lub element bez trwałego stanu. Integracja nie może naprawić usterek sprzętowych ani zweryfikować fizycznej poprawności prawidłowej wartości liczbowej.
 
-### Aktualizacja z wcześniejszej wersji
-
-Przed aktualizacją zalecamy utworzenie kopii zapasowej Home Assistant. Zainstaluj nową wersję przez HACS, a następnie uruchom ponownie Home Assistant. W przypadku instalacji ręcznej zastąp pliki integracji plikami z wydania 0.1.3 i uruchom ponownie Home Assistant. Nie ma potrzeby usuwania i ponownego dodawania istniejącej integracji.
-
-Globalny interwał odpytywania oraz wybór encji pozostają bez zmian. Indywidualne interwały odpytywania dla poszczególnych encji nie są jeszcze dostępne w tej wersji.
 
 ---
 
@@ -181,13 +198,11 @@ W celu zapewnienia wydajniejszej komunikacji zalecamy następującą konfiguracj
 5. Zapisz konfigurację w pamięci modułu komunikacyjnego.
 6. Wybierz żądane encje w ustawieniach integracji Home Assistant.
 
-Moduł komunikacyjny ABB Ego-n udostępnia dane za pomocą zapytań grupowych. Przypisanie wymaganych elementów do jednej wspólnej grupy może zmniejszyć liczbę zapytań oraz obciążenie modułu komunikacyjnego.
+Utworzenie osobnej grupy WEB jest opcjonalne. Od wersji 0.1.4 integracja automatycznie wybiera najmniejszą wspólną grupę na podstawie konfiguracji ABB. Jeśli nie istnieje wspólna grupa lub brak przypisania do grupy, korzysta z pełnego odczytu `group=0`. Jeśli brakuje wymaganych stanów, może wykonać dodatkowe odczyty awaryjne.
 
-Korzystanie z elementów należących do wielu grup jest obsługiwane, ale może wymagać dodatkowych zapytań komunikacyjnych. Odpowiedzi modułu mogą również zawierać dane niezaznaczonych elementów, które integracja następnie odfiltrowuje.
+Wspólna grupa z możliwie małą liczbą zbędnych elementów może znacznie skrócić odczyt. Grupa nie musi być aktywna w konfiguracji WEB, o ile moduł pozwala na jej odczyt. Niezaznaczone elementy są odfiltrowywane z odpowiedzi; bezstanowe przyciski ACT nie muszą należeć do wspólnej grupy odczytu stanów. Po zmianie konfiguracji WEB przeładuj integrację, aby pobrała aktualną przynależność do grup.
 
 > **Uwaga:** Po wybraniu określonych encji niezaznaczone encje zostają usunięte z rejestru encji Home Assistant. Przy ich ponownym dodaniu indywidualne ustawienia mogą zostać utracone.
-
----
 
 ---
 

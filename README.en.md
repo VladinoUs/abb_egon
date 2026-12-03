@@ -24,6 +24,28 @@ This integration allows ABB Egon to be connected to Home Assistant over a local 
 
 ---
 
+## What's new in version 0.1.4
+
+This release optimizes state polling and session recovery for the ABB Ego-n communication module.
+
+- **Automatic WEB group selection:** when specific entities are selected, the integration uses the smallest group containing all required stateful elements. Membership is taken from the ABB configuration, not inferred from state responses.
+- **Full polling:** when all entities are used (no checkboxes selected), no common group exists, or an element has no group membership, the integration uses `group=0`. Additional group reads are available as fallbacks for incomplete or invalid responses.
+- **Disabled WEB groups:** a group with `enabled="no"` can also be used if the communication module allows it to be read.
+- **Session recovery:** `No authorization.` is recognized even in an HTTP 200 response. Reads are retried at most once after session renewal; control commands are not automatically replayed.
+- **42 automated tests:** now also covering group selection, fallback reads and session recovery.
+
+Real ABB Ego-n hardware was used to verify groups containing 50, 13 and 2 elements, ungrouped elements, and automatic recovery after disconnecting the test Home Assistant from the network without restarting it. Average regular polling times were approximately 5.6 s, 1.6 s and 0.6 s (about 71% and 89% shorter than the full read). Results depend on the module, configuration and concurrent traffic.
+
+The existing control logic is retained. Commands may still be delayed by concurrent polling; during very rapid switching, confirmation may temporarily rely on a previous state. Stateless ACT buttons have no persistent state, and their `???` value is not itself an error.
+
+### Updating from an earlier version
+
+We recommend creating a Home Assistant backup before updating. Install the new version through HACS and then restart Home Assistant. For manual installations, replace the integration files with those from release 0.1.4 and restart Home Assistant. There is no need to remove and re-add the existing integration.
+
+The global polling interval and entity selection remain unchanged. Individual polling intervals per entity are not included in this release.
+
+---
+
 ## What's new in version 0.1.3
 
 This release focuses on communication reliability and correct handling of device states.
@@ -38,11 +60,6 @@ Communication recovery was verified on a real ABB Ego-n system after disconnecti
 
 > **Note:** A `???` value in an ABB response does not necessarily indicate a lost session. It may represent temporarily unavailable data, a problem in the ABB installation, or an element without a persistent state. The integration cannot repair hardware faults or verify the physical accuracy of a valid numeric reading.
 
-### Updating from an earlier version
-
-We recommend creating a Home Assistant backup before updating. Install the new version through HACS and then restart Home Assistant. For manual installations, replace the integration files with those from release 0.1.3 and restart Home Assistant. There is no need to remove and re-add the existing integration.
-
-The global polling interval and entity selection remain unchanged. Individual polling intervals per entity are not included in this release.
 
 ---
 
@@ -181,9 +198,9 @@ For more efficient communication, we recommend the following configuration:
 5. Write the configuration to the communication module's memory.
 6. Select the desired entities in the Home Assistant integration settings.
 
-The ABB Ego-n communication module provides data through group-based requests. Assigning the required elements to a single common group may reduce the number of requests and the load on the communication module.
+Creating a dedicated WEB group is optional. Since version 0.1.4, the integration automatically finds the smallest common group using membership from the ABB configuration. If selected entities have no common group or have no group membership, it uses the full `group=0` read. Additional fallback reads may be used if required states are missing.
 
-Using elements from multiple groups is supported but may require additional communication requests. Module responses may also contain data from unselected elements, which the integration subsequently filters out.
+A common group containing as few unnecessary elements as possible can substantially shorten polling. The group does not need to be enabled in the WEB configuration if the module allows it to be read. Unselected elements in responses are filtered out; stateless ACT buttons do not need to belong to the common state polling group. Reload the integration after changing the WEB configuration so that it obtains the updated membership.
 
 > **Warning:** When selecting specific entities, unselected entities are removed from the Home Assistant entity registry. Their individual settings may be lost when they are added again.
 
