@@ -24,6 +24,28 @@ Diese Integration ermöglicht es, ABB Egon über ein lokales Netzwerk oder über
 
 ---
 
+## Neuerungen in Version 0.1.4
+
+Diese Version optimiert die Zustandsabfragen und die Sitzungserneuerung des ABB-Ego-n-Kommunikationsmoduls.
+
+- **Automatische WEB-Gruppenauswahl:** Bei ausgewählten Entitäten verwendet die Integration die kleinste Gruppe, die alle benötigten zustandsbehafteten Elemente enthält. Die Gruppenzugehörigkeit stammt aus der ABB-Konfiguration und wird nicht aus Zustandsantworten abgeleitet.
+- **Vollständige Abfrage:** Werden alle Entitäten verwendet (kein Kontrollkästchen ausgewählt), gibt es keine gemeinsame Gruppe oder fehlt eine Gruppenzugehörigkeit, verwendet die Integration `group=0`. Bei unvollständigen oder ungültigen Antworten sind weitere Gruppenabfragen als Ausweichlösung möglich.
+- **Deaktivierte WEB-Gruppen:** Auch eine Gruppe mit `enabled="no"` kann verwendet werden, sofern das Kommunikationsmodul deren Abfrage erlaubt.
+- **Sitzungserneuerung:** `No authorization.` wird auch bei HTTP 200 erkannt. Leseabfragen werden nach der Sitzungserneuerung höchstens einmal wiederholt; Steuerbefehle werden nicht automatisch erneut gesendet.
+- **42 automatisierte Tests:** Sie decken nun auch Gruppenauswahl, alternative Abfragen und Sitzungserneuerung ab.
+
+An realer ABB-Ego-n-Hardware wurden Gruppen mit 50, 13 und 2 Elementen, Elemente ohne Gruppenzugehörigkeit sowie die automatische Wiederherstellung nach einer Netzwerktrennung des Test-Home-Assistant ohne Neustart überprüft. Die durchschnittlichen regulären Abfragezeiten betrugen etwa 5,6 s, 1,6 s und 0,6 s (rund 71 % bzw. 89 % kürzer als die vollständige Abfrage). Die Ergebnisse hängen vom Modul, der Konfiguration und paralleler Kommunikation ab.
+
+Die bisherige Steuerungslogik bleibt erhalten. Bei gleichzeitigen Abfragen und Steuerbefehlen können weiterhin Verzögerungen auftreten; bei sehr schnellem Umschalten kann die Bestätigung vorübergehend auf einem vorherigen Zustand beruhen. ACT-Taster haben keinen dauerhaften Zustand; ihr Wert `???` ist für sich genommen kein Fehler.
+
+### Aktualisierung von einer früheren Version
+
+Vor der Aktualisierung empfehlen wir ein Backup von Home Assistant. Installiere die neue Version über HACS und starte Home Assistant anschließend neu. Bei einer manuellen Installation ersetze die Integrationsdateien durch die Dateien aus Release 0.1.4 und starte Home Assistant neu. Die bestehende Integration muss nicht entfernt und erneut hinzugefügt werden.
+
+Das globale Abrufintervall und die Entitätsauswahl bleiben unverändert. Individuelle Abrufintervalle pro Entität sind in dieser Version noch nicht enthalten.
+
+---
+
 ## Neuerungen in Version 0.1.3
 
 Diese Version konzentriert sich auf die Zuverlässigkeit der Kommunikation und die korrekte Verarbeitung von Gerätezuständen.
@@ -38,11 +60,6 @@ Die Wiederherstellung der Kommunikation wurde an einem realen ABB-Ego-n-System n
 
 > **Hinweis:** Der Wert `???` in einer ABB-Antwort bedeutet nicht zwangsläufig einen Sitzungsverlust. Er kann auf vorübergehend nicht verfügbare Daten, ein Problem in der ABB-Installation oder ein Element ohne dauerhaften Zustand hinweisen. Die Integration kann weder Hardwarefehler beheben noch die physikalische Richtigkeit eines gültigen Zahlenwerts überprüfen.
 
-### Aktualisierung von einer früheren Version
-
-Vor der Aktualisierung empfehlen wir ein Backup von Home Assistant. Installiere die neue Version über HACS und starte Home Assistant anschließend neu. Bei einer manuellen Installation ersetze die Integrationsdateien durch die Dateien aus Release 0.1.3 und starte Home Assistant neu. Die bestehende Integration muss nicht entfernt und erneut hinzugefügt werden.
-
-Das globale Abrufintervall und die Entitätsauswahl bleiben unverändert. Individuelle Abrufintervalle pro Entität sind in dieser Version noch nicht enthalten.
 
 ---
 
@@ -181,13 +198,11 @@ Für eine effizientere Kommunikation empfehlen wir folgende Konfiguration:
 5. Schreibe die Konfiguration in den Speicher des Kommunikationsmoduls.
 6. Wähle die gewünschten Entitäten in den Einstellungen der Home-Assistant-Integration aus.
 
-Das ABB-Ego-n-Kommunikationsmodul stellt Daten über gruppenbasierte Abfragen bereit. Die Zuordnung der benötigten Elemente zu einer gemeinsamen Gruppe kann die Anzahl der Anfragen und die Belastung des Kommunikationsmoduls reduzieren.
+Eine separate WEB-Gruppe ist optional. Seit Version 0.1.4 ermittelt die Integration anhand der ABB-Konfiguration automatisch die kleinste gemeinsame Gruppe. Gibt es keine gemeinsame Gruppe oder keine Gruppenzugehörigkeit, verwendet sie die vollständige Abfrage `group=0`. Fehlen benötigte Zustände, können weitere Abfragen als Ausweichlösung erfolgen.
 
-Die Verwendung von Elementen aus mehreren Gruppen wird unterstützt, kann jedoch zusätzliche Kommunikationsanfragen erfordern. Die Antworten des Moduls können auch Daten nicht ausgewählter Elemente enthalten, die anschließend von der Integration herausgefiltert werden.
+Eine gemeinsame Gruppe mit möglichst wenigen überflüssigen Elementen kann die Abfragezeit deutlich verkürzen. Die Gruppe muss in der WEB-Konfiguration nicht aktiviert sein, sofern das Modul deren Abfrage erlaubt. Nicht ausgewählte Elemente werden aus den Antworten herausgefiltert; zustandslose ACT-Taster müssen nicht zur gemeinsamen Zustandsabfragegruppe gehören. Lade die Integration nach Änderungen der WEB-Konfiguration neu, damit sie die aktuelle Gruppenzugehörigkeit übernimmt.
 
 > **Achtung:** Bei der Auswahl bestimmter Entitäten werden nicht ausgewählte Entitäten aus der Home-Assistant-Entitätsregistrierung entfernt. Beim erneuten Hinzufügen können ihre individuellen Einstellungen verloren gehen.
-
----
 
 ---
 

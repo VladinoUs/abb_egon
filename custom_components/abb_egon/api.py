@@ -127,6 +127,8 @@ class ABBEgonClient:
             if key.strip().lower() == "device":
                 device = value.strip()
 
+        if device.lower() == "no authorization.":
+            raise InvalidAuth("ABB Egon rejected authentication")
         if not device:
             raise InvalidAuth("ABB Egon authorization returned empty device id")
 
@@ -151,6 +153,8 @@ class ABBEgonClient:
 
         try:
             text = await self._async_http_get(path, params)
+            if text.strip().lower() == "no authorization.":
+                raise SessionExpired("ABB Egon rejected the current session")
         except (SessionExpired, ConnectionLost):
             await self.async_invalidate_session(generation)
             # Never replay an action here: it may already have executed.
@@ -173,7 +177,7 @@ class ABBEgonClient:
 
     async def async_get_all_states(self) -> str:
         _LOGGER.debug("ABB Egon getallstates")
-        return await self._async_authenticated_get("state.html", {"group": 11})
+        return await self._async_authenticated_get("state.html", {"group": 0})
 
     async def async_send_action(self, element_id: str | int, action: str | int) -> str:
         raw_action = str(action).strip()

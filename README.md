@@ -26,6 +26,28 @@ Táto integrácia umožňuje pripojiť ABB Egon do Home Assistanta cez lokálnu 
 
 ---
 
+## Novinky vo verzii 0.1.4
+
+Táto verzia optimalizuje čítanie stavov z komunikačného modulu ABB Ego-n a obnovu autorizácie.
+
+- **Automatický výber WEB skupiny:** pri výbere konkrétnych entít integrácia použije najmenšiu skupinu obsahujúcu všetky požadované stavové elementy. Členstvo zisťuje z konfigurácie ABB, nie z obsahu odpovedí na čítanie stavov.
+- **Hromadné čítanie:** ak sú vybrané všetky entity (žiadna položka nie je zaškrtnutá), neexistuje spoločná skupina alebo element nemá priradenú skupinu, použije sa `group=0`. Pri neúplnej alebo neplatnej odpovedi sú k dispozícii náhradné skupinové čítania.
+- **Neaktívne WEB skupiny:** integrácia môže použiť aj skupinu s `enabled="no"`, ak ju komunikačný modul sprístupňuje na čítanie.
+- **Obnova autorizácie:** odpoveď `No authorization.` sa rozpozná aj pri HTTP 200. Čítanie sa po obnovení relácie zopakuje najviac raz; ovládacie príkazy sa automaticky neopakujú.
+- **42 automatizovaných testov:** pokrývajú aj výber skupín, náhradné čítanie a obnovu relácie.
+
+Na reálnom ABB Ego-n boli overené skupiny s 50, 13 a 2 elementmi, čítanie nepriradených elementov a automatická obnova po odpojení siete testovacieho Home Assistanta bez jeho reštartu. Priemerné časy pravidelného čítania boli približne 5,6 s, 1,6 s a 0,6 s (skrátenie približne o 71 % a 89 % oproti hromadnému čítaniu). Výsledky závisia od modulu, konfigurácie a súbežnej komunikácie.
+
+Logika ovládania zostáva zachovaná. Pri súbehu čítania a ovládania môže dôjsť k oneskoreniu; pri veľmi rýchlom prepínaní môže potvrdenie dočasne vychádzať z predchádzajúceho stavu. ACT tlačidlá nemajú trvalý stav a ich `???` nie je samo osebe chybou.
+
+### Aktualizácia z predchádzajúcej verzie
+
+Pred aktualizáciou odporúčame vytvoriť zálohu Home Assistanta. V HACS nainštaluj novú verziu a následne reštartuj Home Assistant. Pri manuálnej inštalácii nahraď súbory integrácie súbormi z vydania 0.1.4 a reštartuj Home Assistant. Existujúcu integráciu nie je potrebné odstraňovať ani opätovne pridávať.
+
+Globálny interval obnovovania a výber entít zostávajú nezmenené. Individuálne intervaly jednotlivých entít zatiaľ nie sú súčasťou tejto verzie.
+
+---
+
 ## Novinky vo verzii 0.1.3
 
 Táto verzia sa zameriava na spoľahlivosť komunikácie a správne spracovanie stavov zariadení.
@@ -40,11 +62,6 @@ Obnova komunikácie bola overená na reálnom systéme ABB Ego-n po odpojení et
 
 > **Poznámka:** Hodnota `???` v odpovedi ABB nemusí znamenať stratu relácie. Môže ísť o dočasne nedostupný údaj, problém v inštalácii ABB alebo prvok bez trvalého stavu. Integrácia nemôže opraviť hardvérovú poruchu ani overiť fyzikálnu správnosť platnej číselnej hodnoty.
 
-### Aktualizácia z predchádzajúcej verzie
-
-Pred aktualizáciou odporúčame vytvoriť zálohu Home Assistanta. V HACS nainštaluj novú verziu a následne reštartuj Home Assistant. Pri manuálnej inštalácii nahraď súbory integrácie súbormi z vydania 0.1.3 a reštartuj Home Assistant. Existujúcu integráciu nie je potrebné odstraňovať ani opätovne pridávať.
-
-Globálny interval obnovovania a výber entít zostávajú nezmenené. Individuálne intervaly jednotlivých entít zatiaľ nie sú súčasťou tejto verzie.
 
 ---
 
@@ -183,13 +200,11 @@ Pre efektívnejšiu komunikáciu odporúčame:
 5. Zapíš konfiguráciu do pamäte komunikačného modulu.
 6. Vyber požadované entity v nastaveniach integrácie Home Assistant.
 
-Komunikačný modul ABB Ego-n poskytuje údaje prostredníctvom skupinových požiadaviek. Zaradenie požadovaných prvkov do jednej spoločnej skupiny môže znížiť počet potrebných požiadaviek a zaťaženie komunikačného modulu.
+Vytvorenie samostatnej WEB skupiny nie je povinné. Od verzie 0.1.4 integrácia automaticky vyhľadá najmenšiu spoločnú skupinu podľa členstva v konfigurácii ABB. Pri výbere entít bez spoločnej skupiny alebo bez priradenia použije hromadné čítanie `group=0`. Ak odpoveď neobsahuje požadované stavy, môže použiť náhradné čítania.
 
-Používanie prvkov z viacerých skupín je podporované, môže však vyžadovať dodatočné komunikačné požiadavky. Odpoveď modulu môže obsahovať aj údaje nevybraných prvkov, ktoré integrácia následne odfiltruje.
+Jedna spoločná skupina s čo najmenším počtom nepotrebných prvkov môže výrazne skrátiť čítanie. Skupina nemusí byť aktívna vo WEB konfigurácii, pokiaľ ju modul sprístupňuje na čítanie. Nevybrané elementy z odpovede sa odfiltrujú; bezstavové ACT tlačidlá nemusia byť členmi spoločnej skupiny na čítanie stavov. Po zmene WEB konfigurácie znovu načítaj integráciu, aby získala aktuálne členstvo.
 
 > **Upozornenie:** Pri výbere konkrétnych entít sa nevybrané entity odstránia z registra entít Home Assistanta. Pri ich opätovnom pridaní môžu byť individuálne nastavenia stratené.
-
----
 
 ---
 
