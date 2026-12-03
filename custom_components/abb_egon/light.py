@@ -34,8 +34,6 @@ class ABBLight(CoordinatorEntity, LightEntity):
         self._attr_unique_id = f"abb_egon_light_{self._element_id}"
         self._optimistic_brightness: int | None = None
         self._optimistic_is_on: bool | None = None
-        self._command_sequence = 0
-        self._command_pending = False
         _LOGGER.debug("Light init id=%s name=%s group=%s", self._element_id, self._attr_name, element.get("group"))
 
     def _raw_value(self) -> str | None:
@@ -83,28 +81,19 @@ class ABBLight(CoordinatorEntity, LightEntity):
             percent = max(0, min(100, round(brightness * 100 / 255)))
             optimistic_brightness = brightness
         _LOGGER.debug("Light turn_on id=%s brightness=%s mapped_percent=%s", self._element_id, brightness, percent)
-        await self._async_set_percent(percent, optimistic_brightness)
+        self._optimistic_is_on = True
+        self._optimistic_brightness = optimistic_brightness
+        self.async_write_ha_state()
+        await self.coordinator.api.async_send_action(self._element_id, str(percent))
+        await self.coordinator.async_refresh_element(self._element_id)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         _LOGGER.debug("Light turn_off id=%s", self._element_id)
-        await self._async_set_percent(0, 0)
-
-    async def _async_set_percent(self, percent: int, brightness: int) -> None:
-        self._command_sequence += 1
-        sequence = self._command_sequence
-        self._command_pending = True
-        self._optimistic_is_on = percent > 0
-        self._optimistic_brightness = brightness
+        self._optimistic_is_on = False
+        self._optimistic_brightness = 0
         self.async_write_ha_state()
-        try:
-            await self.coordinator.api.async_send_action(self._element_id, str(percent))
-            await self.coordinator.async_refresh_element(self._element_id)
-        finally:
-            if sequence == self._command_sequence:
-                self._command_pending = False
-                self._optimistic_is_on = None
-                self._optimistic_brightness = None
-                self.async_write_ha_state()
+        await self.coordinator.api.async_send_action(self._element_id, "0")
+        await self.coordinator.async_refresh_element(self._element_id)
 
     def _handle_coordinator_update(self) -> None:
         _LOGGER.debug(
@@ -113,10 +102,6 @@ class ABBLight(CoordinatorEntity, LightEntity):
             self.coordinator.data.get("states", {}).get(self._element_id),
         )
         percent = self._raw_percent()
-
-        if self._command_pending and self.coordinator.last_update_success:
-            super()._handle_coordinator_update()
-            return
 
         if not self.coordinator.last_update_success or percent is None:
             # An unknown reading must not be masked by a speculative command.

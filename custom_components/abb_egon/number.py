@@ -36,8 +36,6 @@ class ABBNumber(CoordinatorEntity, NumberEntity):
         self._attr_name = element.get("name", f"Number {self._element_id}")
         self._attr_unique_id = f"abb_egon_number_{self._element_id}"
         self._optimistic_value: float | None = None
-        self._command_sequence = 0
-        self._command_pending = False
         _LOGGER.debug("Number init id=%s name=%s group=%s", self._element_id, self._attr_name, element.get('group'))
 
     def _raw_value(self) -> float | None:
@@ -61,19 +59,10 @@ class ABBNumber(CoordinatorEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         _LOGGER.debug("Number set_value id=%s value=%s", self._element_id, value)
-        self._command_sequence += 1
-        sequence = self._command_sequence
-        self._command_pending = True
         self._optimistic_value = value
         self.async_write_ha_state()
-        try:
-            await self.coordinator.api.async_send_action(self._element_id, str(value))
-            await self.coordinator.async_refresh_element(self._element_id)
-        finally:
-            if sequence == self._command_sequence:
-                self._command_pending = False
-                self._optimistic_value = None
-                self.async_write_ha_state()
+        await self.coordinator.api.async_send_action(self._element_id, str(value))
+        await self.coordinator.async_request_refresh()
 
     def _handle_coordinator_update(self) -> None:
         real_value = self._raw_value()
@@ -84,9 +73,7 @@ class ABBNumber(CoordinatorEntity, NumberEntity):
             self._optimistic_value,
         )
 
-        if not self.coordinator.last_update_success or real_value is None:
-            self._optimistic_value = None
-        elif not self._command_pending:
+        if real_value is not None:
             if self._optimistic_value is None or abs(real_value - self._optimistic_value) < 0.01:
                 self._optimistic_value = None
 

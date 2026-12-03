@@ -41,8 +41,6 @@ class ABBSwitch(CoordinatorEntity, SwitchEntity):
         self._attr_unique_id = f"abb_egon_switch_{self._element_id}"
 
         self._optimistic_is_on: bool | None = None
-        self._command_sequence = 0
-        self._command_pending = False
 
         _LOGGER.debug(
             "Switch init id=%s name=%s group=%s",
@@ -91,31 +89,42 @@ class ABBSwitch(CoordinatorEntity, SwitchEntity):
         return result
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self._async_set_on(True)
+        _LOGGER.debug("Switch turn_on id=%s", self._element_id)
+
+        self._optimistic_is_on = True
+        self.async_write_ha_state()
+
+        await self.coordinator.api.async_send_action(self._element_id, "on")
+        await self.coordinator.async_request_refresh()
+
+        real_is_on = self._raw_is_on()
+        if real_is_on is not None and real_is_on == self._optimistic_is_on:
+            _LOGGER.debug(
+                "Switch turn_on confirmed id=%s real=%s",
+                self._element_id,
+                real_is_on,
+            )
+            self._optimistic_is_on = None
+            self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self._async_set_on(False)
+        _LOGGER.debug("Switch turn_off id=%s", self._element_id)
 
-    async def _async_set_on(self, desired: bool) -> None:
-        action = "on" if desired else "off"
-        self._command_sequence += 1
-        sequence = self._command_sequence
-        self._command_pending = True
-        self._optimistic_is_on = desired
+        self._optimistic_is_on = False
         self.async_write_ha_state()
-        try:
-            await self.coordinator.api.async_send_action(self._element_id, action)
-            fresh = await self.coordinator.async_refresh_element(self._element_id)
-            if sequence == self._command_sequence:
-                _LOGGER.debug("Switch action result id=%s action=%s fresh=%s real=%r",
-                              self._element_id, action, fresh, self._raw_is_on())
-        finally:
-            # Never confirm a command using a cached reading or leave an
-            # optimistic value stuck after a rejected command/read.
-            if sequence == self._command_sequence:
-                self._command_pending = False
-                self._optimistic_is_on = None
-                self.async_write_ha_state()
+
+        await self.coordinator.api.async_send_action(self._element_id, "off")
+        await self.coordinator.async_request_refresh()
+
+        real_is_on = self._raw_is_on()
+        if real_is_on is not None and real_is_on == self._optimistic_is_on:
+            _LOGGER.debug(
+                "Switch turn_off confirmed id=%s real=%s",
+                self._element_id,
+                real_is_on,
+            )
+            self._optimistic_is_on = None
+            self.async_write_ha_state()
 
     def _handle_coordinator_update(self) -> None:
         real_is_on = self._raw_is_on()
@@ -125,10 +134,6 @@ class ABBSwitch(CoordinatorEntity, SwitchEntity):
             real_is_on,
             self._optimistic_is_on,
         )
-
-        if self._command_pending and self.coordinator.last_update_success:
-            super()._handle_coordinator_update()
-            return
 
         if not self.coordinator.last_update_success or real_is_on is None:
             # Do not keep a speculative state after a failed or unknown read.

@@ -72,7 +72,6 @@ class ABBEgonCover(CoordinatorEntity, CoverEntity):
         self.optimistic_state: str | None = None
         self.last_direction: str | None = None
         self._action_lock = asyncio.Lock()
-        self._command_pending = False
 
         LOGGER.debug(
             "Cover init id=%s name=%s group=%s",
@@ -115,7 +114,7 @@ class ABBEgonCover(CoordinatorEntity, CoverEntity):
         optimistic = normalize_cover_state(self.optimistic_state)
         real = self.real_state
 
-        if not self._command_pending and optimistic and optimistic == real:
+        if optimistic and optimistic == real:
             self.optimistic_state = None
             optimistic = None
 
@@ -160,7 +159,6 @@ class ABBEgonCover(CoordinatorEntity, CoverEntity):
                 normalized_optimistic,
             )
 
-            self._command_pending = True
             if normalized_optimistic:
                 self.optimistic_state = normalized_optimistic
                 self.async_write_ha_state()
@@ -173,15 +171,11 @@ class ABBEgonCover(CoordinatorEntity, CoverEntity):
                 else:
                     raise ValueError(f"Unsupported cover action: {action}")
 
-                fresh = await self.coordinator.async_refresh_element(self.id)
-                if not fresh:
-                    self.optimistic_state = None
+                await self.coordinator.async_refresh()
             except Exception:
                 self.optimistic_state = None
-                raise
-            finally:
-                self._command_pending = False
                 self.async_write_ha_state()
+                raise
 
     async def async_open_cover(self, **kwargs: Any) -> None:
         LOGGER.debug("Cover open id=%s", self.id)
