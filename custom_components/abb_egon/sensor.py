@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
@@ -33,7 +34,9 @@ class ABBSensor(CoordinatorEntity, SensorEntity):
         self._attr_unique_id = f"abb_egon_sensor_{self._element_id}"
         element_type = element.get("type")
         name_lower = self._attr_name.lower()
-        if element_type == "TEMP" or "teplota" in name_lower or "temp" in name_lower:
+        is_temperature = element_type == "TEMP" or "teplota" in name_lower or "temp" in name_lower
+        self._numeric_sensor = is_temperature or element_type == "LIGHT"
+        if is_temperature:
             self._attr_device_class = SensorDeviceClass.TEMPERATURE
             self._attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
         elif element_type == "LIGHT":
@@ -46,6 +49,14 @@ class ABBSensor(CoordinatorEntity, SensorEntity):
         _LOGGER.debug("Sensor native_value id=%s raw=%r", self._element_id, value)
         if value is None:
             return None
+        if self._numeric_sensor:
+            # ABB may return "???" while a numeric sensor has no measurement.
+            # Home Assistant numeric sensors must expose a number or None.
+            try:
+                numeric = float(value)
+            except (ValueError, TypeError, OverflowError):
+                return None
+            return numeric if math.isfinite(numeric) else None
         try:
             return float(value) if "." in value else int(value)
         except (ValueError, TypeError):
