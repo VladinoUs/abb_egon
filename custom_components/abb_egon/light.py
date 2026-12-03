@@ -47,16 +47,16 @@ class ABBLight(CoordinatorEntity, LightEntity):
             return None
         try:
             return max(0, min(100, int(float(value))))
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             return None
 
     @property
-    def is_on(self) -> bool:
+    def is_on(self) -> bool | None:
         if self._optimistic_is_on is not None:
             _LOGGER.debug("Light is_on optimistic id=%s value=%s", self._element_id, self._optimistic_is_on)
             return self._optimistic_is_on
         percent = self._raw_percent()
-        result = percent is not None and percent > 0
+        result = None if percent is None else percent > 0
         _LOGGER.debug("Light is_on real id=%s result=%s", self._element_id, result)
         return result
 
@@ -103,11 +103,12 @@ class ABBLight(CoordinatorEntity, LightEntity):
         )
         percent = self._raw_percent()
 
-        if percent is not None:
-            real_is_on = percent > 0
-
-            if self._optimistic_is_on is None or real_is_on == self._optimistic_is_on:
-                self._optimistic_is_on = None
-                self._optimistic_brightness = None
+        if not self.coordinator.last_update_success or percent is None:
+            # An unknown reading must not be masked by a speculative command.
+            self._optimistic_is_on = None
+            self._optimistic_brightness = None
+        elif self._optimistic_is_on is None or (percent > 0) == self._optimistic_is_on:
+            self._optimistic_is_on = None
+            self._optimistic_brightness = None
 
         super()._handle_coordinator_update()

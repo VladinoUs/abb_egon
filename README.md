@@ -26,6 +26,28 @@ Táto integrácia umožňuje pripojiť ABB Egon do Home Assistanta cez lokálnu 
 
 ---
 
+## Novinky vo verzii 0.1.3
+
+Táto verzia sa zameriava na spoľahlivosť komunikácie a správne spracovanie stavov zariadení.
+
+- **Automatická obnova komunikácie:** po výpadku siete, napájania komunikačného modulu alebo strate platnej relácie sa integrácia pokúsi obnoviť prihlásenie a načítavanie stavov bez manuálneho reštartu Home Assistanta.
+- **Bezpečnejšie opakovanie požiadaviek:** pri neplatnej relácii alebo chýbajúcich očakávaných stavoch je opakovanie načítania po obnovení relácie obmedzené. Ovládacie príkazy sa automaticky neopakujú, aby sa predišlo ich duplicitnému vykonaniu.
+- **Číselné snímače:** neplatné hodnoty (napríklad `???`) pri snímačoch teploty a intenzity osvetlenia sa spracujú ako neznámy stav (`unknown`) namiesto programovej chyby. Platné číselné hodnoty vrátane nuly a záporných teplôt zostávajú zachované.
+- **Spínače a stmievateľné svetlá:** neznámy stav sa už nesprávne nezobrazuje ako vypnutý. Po prijatí platnej hodnoty sa stav automaticky obnoví.
+- **Automatizované testovanie:** 28 testov pokrýva obnovu komunikácie, spracovanie hodnôt snímačov a stavy spínačov a stmievačov. GitHub Actions spúšťa testy a kontrolu syntaxe Pythonu pri commitoch a pull requestoch, popri kontrolách HACS a Hassfest.
+
+Obnova komunikácie bola overená na reálnom systéme ABB Ego-n po odpojení ethernetového kábla aj po výpadku napájania. Oprava neplatných teplôt a neznámych stavov stmievačov bola overená aj v reálnej prevádzke. Spracovanie neznámych stavov spínačov bolo overené automatizovanými testami.
+
+> **Poznámka:** Hodnota `???` v odpovedi ABB nemusí znamenať stratu relácie. Môže ísť o dočasne nedostupný údaj, problém v inštalácii ABB alebo prvok bez trvalého stavu. Integrácia nemôže opraviť hardvérovú poruchu ani overiť fyzikálnu správnosť platnej číselnej hodnoty.
+
+### Aktualizácia z predchádzajúcej verzie
+
+Pred aktualizáciou odporúčame vytvoriť zálohu Home Assistanta. V HACS nainštaluj novú verziu a následne reštartuj Home Assistant. Pri manuálnej inštalácii nahraď súbory integrácie súbormi z vydania 0.1.3 a reštartuj Home Assistant. Existujúcu integráciu nie je potrebné odstraňovať ani opätovne pridávať.
+
+Globálny interval obnovovania a výber entít zostávajú nezmenené. Individuálne intervaly jednotlivých entít zatiaľ nie sú súčasťou tejto verzie.
+
+---
+
 ## O ABB Ego-n
 
 Inteligentný systém domovej elektroinštalácie **ABB Ego-n** bol na trhu dostupný od roku 2007 a ABB ho prezentovalo ako prístupné riešenie pre novostavby aj rekonštrukcie.

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 from urllib.parse import urlencode
@@ -10,6 +11,14 @@ _LOGGER = logging.getLogger(__name__)
 
 class InvalidAuth(Exception):
     """Raised when ABB Egon authentication fails."""
+
+
+class SessionExpired(aiohttp.ClientError):
+    """The module rejected an existing session, not the credentials."""
+
+
+class ConnectionLost(aiohttp.ClientError):
+    """A transport failure; the session must be renewed after reconnecting."""
 
 
 class ABBEgonClient:
@@ -31,6 +40,8 @@ class ABBEgonClient:
 
         self._base_url = f"http://{self._host}:{self._port}"
         self._device: str | None = None
+        self._auth_lock = asyncio.Lock()
+        self._session_generation = 0
 
         _LOGGER.debug(
             "ABBEgonClient initialized host=%s port=%s",
@@ -41,6 +52,17 @@ class ABBEgonClient:
     @property
     def device(self) -> str | None:
         return self._device
+
+    @property
+    def session_generation(self) -> int:
+        """Identify the login attempt, even if ABB reuses a device ID."""
+        return self._session_generation
+
+    async def async_invalidate_session(self, generation: int) -> None:
+        """Discard only the session that failed, not a newer concurrent login."""
+        async with self._auth_lock:
+            if self._session_generation == generation:
+                self._device = None
 
     async def _async_http_get(self, path: str, params: dict[str, Any] | None = None) -> str:
         query = urlencode(params or {})
@@ -63,16 +85,29 @@ class ABBEgonClient:
                 return text
         except aiohttp.ClientResponseError as err:
             if err.status in (401, 403):
-                raise InvalidAuth("ABB Egon rejected authentication") from None
+                if path == "authorize.html":
+                    raise InvalidAuth("ABB Egon rejected authentication") from None
+                raise SessionExpired("ABB Egon rejected the current session") from None
             raise aiohttp.ClientError(f"ABB Egon HTTP error: {err.status}") from None
+        except (aiohttp.ClientConnectionError, aiohttp.ClientPayloadError) as err:
+            raise ConnectionLost(
+                f"ABB Egon connection failed: {type(err).__name__}"
+            ) from None
         except aiohttp.ClientError as err:
             raise aiohttp.ClientError(
                 f"ABB Egon HTTP request failed: {type(err).__name__}"
             ) from None
         except TimeoutError:
-            raise TimeoutError("ABB Egon HTTP request timed out") from None
+            raise ConnectionLost("ABB Egon HTTP request timed out") from None
 
     async def async_authorize(self) -> str:
+        """Ensure a session exists, sharing login with concurrent requests."""
+        async with self._auth_lock:
+            if self._device is None:
+                await self._async_authorize_locked()
+            return self._device
+
+    async def _async_authorize_locked(self) -> str:
         _LOGGER.debug(
             "ABB Egon authorize start url=%s/authorize.html",
             self._base_url,
@@ -96,6 +131,7 @@ class ABBEgonClient:
             raise InvalidAuth("ABB Egon authorization returned empty device id")
 
         self._device = device
+        self._session_generation += 1
         _LOGGER.debug("ABB Egon authorization succeeded")
         return self._device
 
@@ -104,15 +140,24 @@ class ABBEgonClient:
         path: str,
         extra_params: dict[str, Any] | None = None,
     ) -> str:
-        if not self._device:
-            await self.async_authorize()
+        # Share login and capture its generation atomically. Do not hold the
+        # lock during a state read: manual actions must not wait for polling.
+        async with self._auth_lock:
+            if not self._device:
+                await self._async_authorize_locked()
+            params = dict(extra_params or {})
+            params["device"] = self._device
+            generation = self._session_generation
 
-        params = dict(extra_params or {})
-        params["device"] = self._device
+        try:
+            text = await self._async_http_get(path, params)
+        except (SessionExpired, ConnectionLost):
+            await self.async_invalidate_session(generation)
+            # Never replay an action here: it may already have executed.
+            raise
 
-        text = await self._async_http_get(path, params)
         _LOGGER.debug(
-            "ABB Egon authenticatedget success path=%s responselength=%s",
+            "ABB Egon authenticatedget response path=%s responselength=%s",
             path,
             len(text),
         )

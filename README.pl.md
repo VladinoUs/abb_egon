@@ -24,6 +24,28 @@ Ta integracja umożliwia podłączenie ABB Egon do Home Assistant przez lokalną
 
 ---
 
+## Nowości w wersji 0.1.3
+
+Ta wersja koncentruje się na niezawodności komunikacji i prawidłowej obsłudze stanów urządzeń.
+
+- **Automatyczne przywracanie komunikacji:** po awarii sieci, przerwie w zasilaniu modułu komunikacyjnego lub utracie ważnej sesji integracja próbuje odnowić sesję i wznowić odpytywanie bez ręcznego restartu Home Assistant.
+- **Bezpieczniejsze ponawianie zapytań:** w przypadku nieprawidłowej sesji lub braku oczekiwanych stanów ponawianie odczytu po odnowieniu sesji jest ograniczone. Polecenia sterujące nie są automatycznie wysyłane ponownie, aby uniknąć ich podwójnego wykonania.
+- **Czujniki numeryczne:** nieprawidłowe wartości (np. `???`) z czujników temperatury i natężenia oświetlenia są traktowane jako stan nieznany (`unknown`), zamiast powodować błąd programu. Prawidłowe wartości liczbowe, w tym zero i temperatury ujemne, pozostają zachowane.
+- **Przełączniki i oświetlenie z regulacją jasności:** nieznane stany nie są już błędnie wyświetlane jako wyłączone. Po otrzymaniu prawidłowej wartości stan jest automatycznie aktualizowany.
+- **Testy automatyczne:** 28 testów obejmuje przywracanie komunikacji, wartości czujników oraz stany przełączników i ściemniaczy. GitHub Actions uruchamia testy i sprawdzanie składni Pythona przy operacjach push i pull requestach, oprócz kontroli HACS i Hassfest.
+
+Przywracanie komunikacji zweryfikowano na rzeczywistym systemie ABB Ego-n po odłączeniu przewodu Ethernet i przerwaniu zasilania modułu. Obsługę nieprawidłowych wartości temperatury i nieznanych stanów ściemniaczy sprawdzono również w rzeczywistej pracy. Obsługę nieznanych stanów przełączników zweryfikowano za pomocą testów automatycznych.
+
+> **Uwaga:** Wartość `???` w odpowiedzi ABB nie musi oznaczać utraty sesji. Może wskazywać na chwilowo niedostępne dane, problem w instalacji ABB lub element bez trwałego stanu. Integracja nie może naprawić usterek sprzętowych ani zweryfikować fizycznej poprawności prawidłowej wartości liczbowej.
+
+### Aktualizacja z wcześniejszej wersji
+
+Przed aktualizacją zalecamy utworzenie kopii zapasowej Home Assistant. Zainstaluj nową wersję przez HACS, a następnie uruchom ponownie Home Assistant. W przypadku instalacji ręcznej zastąp pliki integracji plikami z wydania 0.1.3 i uruchom ponownie Home Assistant. Nie ma potrzeby usuwania i ponownego dodawania istniejącej integracji.
+
+Globalny interwał odpytywania oraz wybór encji pozostają bez zmian. Indywidualne interwały odpytywania dla poszczególnych encji nie są jeszcze dostępne w tej wersji.
+
+---
+
 ## O ABB Ego-n
 
 Inteligentny system instalacji domowej **ABB Ego-n** został wprowadzony na rynek w 2007 roku, a ABB prezentowało go jako przystępne rozwiązanie dla nowych budynków i modernizacji.

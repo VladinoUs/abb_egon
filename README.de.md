@@ -24,6 +24,28 @@ Diese Integration ermöglicht es, ABB Egon über ein lokales Netzwerk oder über
 
 ---
 
+## Neuerungen in Version 0.1.3
+
+Diese Version konzentriert sich auf die Zuverlässigkeit der Kommunikation und die korrekte Verarbeitung von Gerätezuständen.
+
+- **Automatische Wiederherstellung der Kommunikation:** Nach einem Netzwerkausfall, einer Unterbrechung der Stromversorgung des Kommunikationsmoduls oder dem Verlust einer gültigen Sitzung versucht die Integration, die Sitzung zu erneuern und die Zustandsabfragen ohne manuellen Neustart von Home Assistant fortzusetzen.
+- **Sicherere Wiederholungsversuche:** Bei einer ungültigen Sitzung oder fehlenden erwarteten Zuständen werden Zustandsabfragen nach der Sitzungserneuerung nur begrenzt wiederholt. Steuerbefehle werden nicht automatisch erneut gesendet, um eine doppelte Ausführung zu vermeiden.
+- **Numerische Sensoren:** Ungültige Werte (z. B. `???`) von Temperatur- und Beleuchtungsstärkesensoren werden als unbekannt (`unknown`) behandelt, statt einen Programmfehler auszulösen. Gültige Zahlenwerte einschließlich Null und negativer Temperaturen bleiben erhalten.
+- **Schalter und dimmbare Leuchten:** Unbekannte Zustände werden nicht mehr fälschlicherweise als ausgeschaltet angezeigt. Sobald gültige Werte empfangen werden, aktualisieren sich die Zustände automatisch.
+- **Automatisierte Tests:** 28 Tests decken die Wiederherstellung der Kommunikation, Sensorwerte sowie Schalter- und Dimmerzustände ab. GitHub Actions führt bei Pushes und Pull Requests die Tests und Python-Syntaxprüfungen zusätzlich zu den HACS- und Hassfest-Prüfungen aus.
+
+Die Wiederherstellung der Kommunikation wurde an einem realen ABB-Ego-n-System nach dem Trennen des Ethernet-Kabels und der Unterbrechung der Stromversorgung getestet. Auch die Verarbeitung ungültiger Temperaturwerte und unbekannter Dimmerzustände wurde im realen Betrieb überprüft. Unbekannte Schalterzustände wurden durch automatisierte Tests geprüft.
+
+> **Hinweis:** Der Wert `???` in einer ABB-Antwort bedeutet nicht zwangsläufig einen Sitzungsverlust. Er kann auf vorübergehend nicht verfügbare Daten, ein Problem in der ABB-Installation oder ein Element ohne dauerhaften Zustand hinweisen. Die Integration kann weder Hardwarefehler beheben noch die physikalische Richtigkeit eines gültigen Zahlenwerts überprüfen.
+
+### Aktualisierung von einer früheren Version
+
+Vor der Aktualisierung empfehlen wir ein Backup von Home Assistant. Installiere die neue Version über HACS und starte Home Assistant anschließend neu. Bei einer manuellen Installation ersetze die Integrationsdateien durch die Dateien aus Release 0.1.3 und starte Home Assistant neu. Die bestehende Integration muss nicht entfernt und erneut hinzugefügt werden.
+
+Das globale Abrufintervall und die Entitätsauswahl bleiben unverändert. Individuelle Abrufintervalle pro Entität sind in dieser Version noch nicht enthalten.
+
+---
+
 ## Über ABB Ego-n
 
 Das intelligente Haus-Elektroinstallationssystem **ABB Ego-n** wurde im Jahr 2007 auf den Markt gebracht und von ABB als erschwingliche Lösung für Neubauten und Renovierungen vorgestellt.
