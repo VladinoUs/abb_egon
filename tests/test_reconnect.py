@@ -135,8 +135,8 @@ class RecoveryTests(unittest.IsolatedAsyncioTestCase):
             release.set()
             await poll
 
-    async def test_group11_fallback_does_not_relogin(self):
-        s,c,co = self.make(lambda p,q: (200,'device=1') if p=='authorize.html' else (200,BAD if q['group']=='11' else GOOD))
+    async def test_group0_fallback_does_not_relogin(self):
+        s,c,co = self.make(lambda p,q: (200,'device=1') if p=='authorize.html' else (200,BAD if q['group']=='0' else GOOD))
         self.assertEqual((await co._async_update_data())['states']['1'], '21.5')
         self.assertEqual(s.count('authorize.html'), 1)
 
