@@ -24,6 +24,28 @@ This integration allows ABB Egon to be connected to Home Assistant over a local 
 
 ---
 
+## What's new in version 0.1.3
+
+This release focuses on communication reliability and correct handling of device states.
+
+- **Automatic communication recovery:** after a network outage, loss of power to the communication module or an invalid session, the integration attempts to renew the session and resume polling without a manual Home Assistant restart.
+- **Safer retries:** state reads are retried on a limited basis after session renewal when the session is invalid or expected states are missing. Control commands are not automatically replayed to avoid duplicate execution.
+- **Numeric sensors:** invalid values (such as `???`) from temperature and illuminance sensors are treated as unknown (`unknown`) instead of causing a program error. Valid numeric values, including zero and negative temperatures, are preserved.
+- **Switches and dimmable lights:** unknown states are no longer incorrectly reported as off. States recover automatically when valid values are received.
+- **Automated testing:** 28 tests cover communication recovery, sensor values, and switch and dimmer states. GitHub Actions runs the tests and Python syntax checks on pushes and pull requests, alongside HACS and Hassfest validation.
+
+Communication recovery was verified on a real ABB Ego-n system after disconnecting the Ethernet cable and interrupting the module's power supply. Invalid temperature handling and unknown dimmer states were also verified in real operation. Unknown switch states were verified using automated tests.
+
+> **Note:** A `???` value in an ABB response does not necessarily indicate a lost session. It may represent temporarily unavailable data, a problem in the ABB installation, or an element without a persistent state. The integration cannot repair hardware faults or verify the physical accuracy of a valid numeric reading.
+
+### Updating from an earlier version
+
+We recommend creating a Home Assistant backup before updating. Install the new version through HACS and then restart Home Assistant. For manual installations, replace the integration files with those from release 0.1.3 and restart Home Assistant. There is no need to remove and re-add the existing integration.
+
+The global polling interval and entity selection remain unchanged. Individual polling intervals per entity are not included in this release.
+
+---
+
 ## About ABB Ego-n
 
 The **ABB Ego-n** home electrical installation system was introduced on the market in 2007 and ABB presented it as an affordable solution for both new builds and renovations.

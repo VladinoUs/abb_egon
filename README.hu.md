@@ -24,6 +24,28 @@ Ez az integráció lehetővé teszi az ABB Egon Home Assistant rendszerhez való
 
 ---
 
+## A 0.1.3-as verzió újdonságai
+
+Ez a verzió a kommunikáció megbízhatóságára és az eszközállapotok helyes kezelésére összpontosít.
+
+- **A kommunikáció automatikus helyreállítása:** hálózati kiesés, a kommunikációs modul áramellátásának megszakadása vagy az érvényes munkamenet elvesztése után az integráció megpróbálja megújítani a munkamenetet és folytatni az állapotok lekérdezését a Home Assistant kézi újraindítása nélkül.
+- **Biztonságosabb újrapróbálkozás:** érvénytelen munkamenet vagy a várt állapotok hiánya esetén a munkamenet megújítása után az állapotlekérdezések ismétlése korlátozott. A vezérlőparancsokat az integráció nem küldi el automatikusan újra, így elkerülhető a kétszeri végrehajtás.
+- **Numerikus érzékelők:** a hőmérséklet- és megvilágításérzékelők érvénytelen értékei (például `???`) programhiba helyett ismeretlen állapotként (`unknown`) jelennek meg. Az érvényes számértékek, köztük a nulla és a negatív hőmérsékletek, változatlanul megmaradnak.
+- **Kapcsolók és szabályozható fényerejű lámpák:** az ismeretlen állapotok többé nem jelennek meg tévesen kikapcsolt állapotként. Érvényes érték érkezésekor az állapot automatikusan frissül.
+- **Automatizált tesztelés:** 28 teszt ellenőrzi a kommunikáció helyreállítását, az érzékelőértékeket, valamint a kapcsolók és fényerő-szabályozók állapotait. A GitHub Actions push és pull request eseményeknél futtatja a teszteket és a Python-szintaxis ellenőrzését a HACS- és Hassfest-ellenőrzések mellett.
+
+A kommunikáció helyreállítását valós ABB Ego-n rendszeren ellenőriztük az Ethernet-kábel kihúzása és a modul áramellátásának megszakítása után. Az érvénytelen hőmérsékletértékek és a fényerő-szabályozók ismeretlen állapotainak kezelését valós működés közben is ellenőriztük. A kapcsolók ismeretlen állapotainak kezelését automatizált tesztekkel ellenőriztük.
+
+> **Megjegyzés:** Az ABB válaszában szereplő `???` érték nem feltétlenül jelenti a munkamenet elvesztését. Jelezhet átmenetileg nem elérhető adatot, az ABB rendszer hibáját vagy állandó állapot nélküli elemet is. Az integráció nem tud hardverhibát javítani, illetve egy érvényes számérték fizikai pontosságát ellenőrizni.
+
+### Frissítés korábbi verzióról
+
+Frissítés előtt ajánlott biztonsági mentést készíteni a Home Assistantról. Telepítsd az új verziót a HACS-on keresztül, majd indítsd újra a Home Assistantot. Kézi telepítés esetén cseréld le az integráció fájljait a 0.1.3-as kiadás fájljaira, majd indítsd újra a Home Assistantot. A meglévő integrációt nem szükséges eltávolítani és újra hozzáadni.
+
+A globális lekérdezési időköz és az entitások kiválasztása változatlan marad. Az entitásonként beállítható egyéni lekérdezési időközök még nem részei ennek a verziónak.
+
+---
+
 ## Az ABB Ego-n rendszerről
 
 Az **ABB Ego-n** otthoni elektromos rendszer 2007-ben jelent meg a piacon, és az ABB megfizethető megoldásként mutatta be új építésű és felújítási projektekhez egyaránt.
