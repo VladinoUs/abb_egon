@@ -7,7 +7,7 @@ from xml.etree import ElementTree as ET
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import InvalidAuth
+from .api import ConnectionLost, InvalidAuth, SessionExpired
 from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
@@ -17,6 +17,10 @@ from .const import (
 )
 
 LOGGER = logging.getLogger(__name__)
+
+
+class NoExpectedStates(UpdateFailed):
+    """No usable state response was received from the configured groups."""
 
 
 class ABBEgonDataUpdateCoordinator(DataUpdateCoordinator):
@@ -131,7 +135,7 @@ class ABBEgonDataUpdateCoordinator(DataUpdateCoordinator):
                 xml_text[:500],
             )
             root = ET.fromstring(xml_text)
-        except InvalidAuth:
+        except (InvalidAuth, SessionExpired, ConnectionLost):
             raise
         except Exception as err:
             LOGGER.debug("Coordinator config load failed err=%s", err, exc_info=True)
@@ -225,6 +229,32 @@ class ABBEgonDataUpdateCoordinator(DataUpdateCoordinator):
         learn_groups: bool = False,
         requested_ids: set[str] | None = None,
     ) -> dict[str, str]:
+        """Read states, renewing the session once if all relevant reads fail."""
+        # Capture the generation after ensuring a login, so invalidation is
+        # safe even if ABB returns the same device ID on the next login.
+        await self.api.async_authorize()
+        generation = self.api.session_generation
+        try:
+            return await self._async_load_states_once(groups, learn_groups, requested_ids)
+        except (SessionExpired, NoExpectedStates):
+            LOGGER.debug("ABB Egon state reads failed; renewing session once")
+            await self.api.async_invalidate_session(generation)
+            await self.api.async_authorize()
+            generation = self.api.session_generation
+            try:
+                states = await self._async_load_states_once(groups, learn_groups, requested_ids)
+            except (SessionExpired, NoExpectedStates):
+                await self.api.async_invalidate_session(generation)
+                raise
+            LOGGER.info("ABB Egon communication recovered after session renewal")
+            return states
+
+    async def _async_load_states_once(
+        self,
+        groups: set[int],
+        learn_groups: bool = False,
+        requested_ids: set[str] | None = None,
+    ) -> dict[str, str]:
         """Read group 11, then supplement missing stateful elements."""
         # ACT buttons are stateless; do not require a value for them.
         expected = {str(element["id"]) for element in self._filtered_elements()
@@ -233,11 +263,13 @@ class ABBEgonDataUpdateCoordinator(DataUpdateCoordinator):
             expected &= requested_ids
         states: dict[str, str] = {}
         discovered: dict[str, set[int]] = {}
+        valid_response = False
         try:
             states = self.parse_state_xml(await self.api.async_get_all_states())
+            valid_response = True
             LOGGER.debug("ABB Egon group 11: %s states, missing IDs=%s",
                          len(states), sorted(expected - states.keys()))
-        except InvalidAuth:
+        except (InvalidAuth, SessionExpired, ConnectionLost):
             raise
         except Exception as err:
             LOGGER.debug("ABB Egon group 11 failed: %s", type(err).__name__)
@@ -255,21 +287,22 @@ class ABBEgonDataUpdateCoordinator(DataUpdateCoordinator):
             remaining.remove(group)
             try:
                 group_states = self.parse_state_xml(await self.api.async_get_state(group))
+                valid_response = True
                 LOGGER.debug("ABB Egon group %s: %s states, IDs=%s",
                              group, len(group_states), sorted(group_states))
                 states.update(group_states)
                 if learn_groups:
                     for element_id in group_states:
                         discovered.setdefault(str(element_id), set()).add(group)
-            except InvalidAuth:
+            except (InvalidAuth, SessionExpired, ConnectionLost):
                 raise
             except Exception as err:
                 LOGGER.debug("ABB Egon group %s failed: %s", group, type(err).__name__)
 
         if learn_groups and discovered:
             self.merge_discovered_groups(discovered)
-        if not states and expected:
-            raise UpdateFailed("ABB Egon returned no states for expected elements")
+        if not valid_response or (expected and not expected.intersection(states)):
+            raise NoExpectedStates("ABB Egon returned no states for expected elements")
         LOGGER.debug("ABB Egon merged states=%s missing IDs=%s",
                      len(states), sorted(expected - states.keys()))
         if self.selected_element_ids is not None:
