@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 import logging
 from xml.etree import ElementTree as ET
@@ -33,6 +34,9 @@ class ABBEgonDataUpdateCoordinator(DataUpdateCoordinator):
         self.elements: list[dict] = []
         self.groups: set[int] = set()
         self.element_to_groups: dict[str, set[int]] = {}
+        # Serialize state reads, not actions: a manual command must still be sent
+        # immediately while the legacy module is answering an earlier read.
+        self._state_read_lock = asyncio.Lock()
 
         scan_interval = entry.options.get(OPTION_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
         self.selected_element_ids: set[str] | None = self._load_selected_elements(entry)
@@ -88,6 +92,10 @@ class ABBEgonDataUpdateCoordinator(DataUpdateCoordinator):
         ]
 
     async def _async_update_data(self) -> dict:
+        async with self._state_read_lock:
+            return await self._async_poll_data()
+
+    async def _async_poll_data(self) -> dict:
         LOGGER.debug(
             "Coordinator update start configloaded=%s authorized=%s",
             self.config_loaded,
@@ -355,54 +363,49 @@ class ABBEgonDataUpdateCoordinator(DataUpdateCoordinator):
         )
         return states
 
-    async def async_refresh_element(self, element_id: str) -> None:
+    async def async_refresh_element(self, element_id: str) -> bool:
+        """Read a fresh state after an action, without resetting the poll timer.
+
+        Only publish the requested element. An unrelated optimistic command or
+        sensor must not be changed by this partial read. A failed read does not
+        certify the previous cached value or mark the entire hub recovered.
+        """
         element_id = str(element_id)
-        groups = self.element_to_groups.get(element_id, set())
+        async with self._state_read_lock:
+            groups = self.element_to_groups.get(element_id, set())
+            LOGGER.debug("Coordinator refreshelement id=%s groups=%s",
+                         element_id, sorted(groups))
+            try:
+                partial = await self.async_load_states(
+                    groups, requested_ids={element_id}
+                )
+                if element_id not in partial:
+                    raise NoExpectedStates("ABB Egon returned no state for requested element")
+                value = partial[element_id]
+            except InvalidAuth:
+                self._publish_element_state(element_id, None)
+                raise
+            except Exception as err:
+                LOGGER.debug("Coordinator refreshelement failed id=%s err=%s",
+                             element_id, type(err).__name__)
+                self._publish_element_state(element_id, None)
+                return False
+            self._publish_element_state(element_id, value)
+            LOGGER.debug("Coordinator refreshelement success id=%s", element_id)
+            return True
 
-        if not groups:
-            LOGGER.debug(
-                "Coordinator refreshelement id=%s no mapped groups, fallback full refresh",
-                element_id,
-            )
-            await self.async_request_refresh()
-            return
-
-        LOGGER.debug(
-            "Coordinator refreshelement id=%s groups=%s",
-            element_id,
-            sorted(groups),
-        )
-
-        try:
-            partial_states = await self.async_load_states(
-                groups, requested_ids={element_id}
-            )
-            current = dict(self.data or {})
-            current_states = dict(current.get("states", {}))
-            current_states.update(partial_states)
-
-            payload = {
-                "elements": current.get("elements", self._filtered_elements()),
-                "states": current_states,
-            }
-
-            self.async_set_updated_data(payload)
-
-            LOGGER.debug(
-                "Coordinator refreshelement success id=%s updatedstates=%s",
-                element_id,
-                list(partial_states.keys()),
-            )
-        except InvalidAuth:
-            raise
-        except Exception as err:
-            LOGGER.debug(
-                "Coordinator refreshelement failed id=%s err=%s",
-                element_id,
-                err,
-                exc_info=True,
-            )
-            await self.async_request_refresh()
+    def _publish_element_state(self, element_id: str, value: str | None) -> None:
+        current = dict(self.data or {})
+        states = dict(current.get("states", {}))
+        if value is None:
+            states.pop(element_id, None)
+        else:
+            states[element_id] = value
+        self.data = {**current, "elements": current.get("elements", self._filtered_elements()),
+                     "states": states}
+        # Unlike async_set_updated_data(), this does not reschedule regular
+        # polling or mark an unavailable hub as globally recovered.
+        self.async_update_listeners()
 
     async def async_reload_config(self) -> None:
         LOGGER.debug("Coordinator reloadconfig requested")
