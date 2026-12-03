@@ -58,9 +58,12 @@ class ABBSwitch(CoordinatorEntity, SwitchEntity):
 
     def _raw_is_on(self) -> bool | None:
         value = self._raw_value()
-        if value is None:
-            return None
-        return value in {"1", "on", "true"}
+        if value in {"1", "on", "true"}:
+            return True
+        if value in {"0", "off", "false"}:
+            return False
+        # A missing or unreadable ABB state is not a confirmed OFF state.
+        return None
 
     @property
     def available(self) -> bool:
@@ -132,8 +135,10 @@ class ABBSwitch(CoordinatorEntity, SwitchEntity):
             self._optimistic_is_on,
         )
 
-        if real_is_on is not None:
-            if self._optimistic_is_on is None or real_is_on == self._optimistic_is_on:
-                self._optimistic_is_on = None
+        if not self.coordinator.last_update_success or real_is_on is None:
+            # Do not keep a speculative state after a failed or unknown read.
+            self._optimistic_is_on = None
+        elif real_is_on == self._optimistic_is_on:
+            self._optimistic_is_on = None
 
         super()._handle_coordinator_update()
